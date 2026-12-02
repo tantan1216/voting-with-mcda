@@ -14,24 +14,26 @@
       </div>
       <h1>{{ election.title }}</h1>
       <p class="muted">Review the candidates and cast <strong>one secure ballot</strong>. Your choices are recorded once and cannot be changed after submission.</p>
-      <div class="status-pill"><span class="dot"></span> Election status: {{ election.status }}</div>
+      <div class="status-stack">
+        <div class="status-pill"><span class="dot"></span> Election status: {{ election.status }}</div>
+        {% if schedule %}
+          <div class="status-pill group" title="{{ schedule.college_name }}">
+            <span class="dot"></span> Active course: {{ schedule.college_code }}
+          </div>
+        {% endif %}
+      </div>
       <div class="building" role="img" aria-label="University main building illustration"></div>
     </div>
 
     <div class="login-right">
       <h2>{{ 'Administrator Portal' if admin else 'Student Login' }}</h2>
-      {% if demo_mode and not admin %}
-        <div class="demo-banner"><strong>DEMO MODE</strong> — no real credentials needed. Use any student number with password <code>demo123</code>.</div>
-      {% elif admin %}
-        <div class="demo-banner"><strong>DEMO ADMIN</strong> — <code>ADMIN-001</code> / <code>admin-demo-123</code>. Change before any real use.</div>
-      {% endif %}
       <form method="post" autocomplete="off" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
           <label for="login_identifier">{{ 'Administrator ID' if admin else 'Institutional Email or Student ID Number' }}</label>
           <input id="login_identifier" name="{{ 'student_number' if admin else 'email' }}" type="text"
                  required maxlength="{{ 20 if admin else 254 }}"
-                 placeholder="{{ 'ADMIN-001' if admin else 'student_bsit@' ~ institutional_email_domain }}"
+                 placeholder="{{ 'Enter administrator ID' if admin else 'student_bsit@' ~ institutional_email_domain }}"
                  autofocus>
         </div>
         <div class="field">
