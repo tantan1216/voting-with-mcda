@@ -14,7 +14,14 @@
       </div>
       <h1>{{ election.title }}</h1>
       <p class="muted">Create your student account with your official @{{ email_domain }} email. You will receive a one-time code to verify that the address belongs to you.</p>
-      <div class="status-pill"><span class="dot"></span> Election status: {{ election.status }}</div>
+      <div class="status-stack">
+        <div class="status-pill"><span class="dot"></span> Election status: {{ election.status }}</div>
+        {% if schedule %}
+          <div class="status-pill group" title="{{ schedule.college_name }}">
+            <span class="dot"></span> Active course: {{ schedule.college_code }}
+          </div>
+        {% endif %}
+      </div>
       <ul class="auth-points">
         <li>One account per Student ID Number</li>
         <li>One account per institutional email</li>
