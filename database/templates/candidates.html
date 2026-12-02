@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import portrait %}
+{% block title %}Candidates{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="row between">
+    <div>
+      <h1>All candidates</h1>
+      <p class="muted">Listed alphabetically within each position — order does not imply preference.</p>
+    </div>
+    <div class="row">
+      <a class="btn ghost" href="{{ url_for('recommendations.results') if session.get('recommendation_preferences') else url_for('questionnaire.questionnaire') }}">Find my candidate match</a>
+      {% if is_open and not has_voted %}
+        <a class="btn lime" href="{{ url_for('vote.vote') }}">Cast my vote</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% for g in groups %}
+    <h2 class="section-title">{{ g.name }}</h2>
+    <div class="grid cols-3 candidates-grid">
+      {% for c in g.candidates %}
+      <a class="glass hover cand-card cand-card-large rise" href="{{ url_for('candidates.profile', candidate_id=c.id) }}">
+        <div class="cand-photo-frame">{{ portrait(c) }}</div>
+        <div class="meta cand-meta">
+          <h3>{{ c.name }}</h3>
+          <span class="muted small">{{ c.qualifications.split(';')[0] if c.qualifications else 'Qualifications not available' }}</span>
+          <span class="cand-view">View profile <span aria-hidden="true">→</span></span>
+        </div>
+      </a>
+      {% else %}<p class="muted">No candidates yet.</p>{% endfor %}
+    </div>
+  {% endfor %}
+</main>
+{% endblock %}

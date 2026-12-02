@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if cand.id else 'Add' }} Candidate{% endblock %}
+{% block content %}
+{% set nm = (cand.name or '').split() %}
+{% set initials = ((nm[0][0] ~ nm[-1][0])|upper) if nm else '?' %}
+<main class="page">
+  <div class="page-head rise">
+    <div>
+      <span class="eyebrow">Candidate management</span>
+      <h1>{{ 'Edit candidate' if cand.id else 'Add a candidate' }}</h1>
+      <p class="muted">
+        {% if cand.id %}
+          Update this candidate’s profile. Changes appear on the ballot and candidate pages right away.
+        {% else %}
+          Build a candidate profile for the ballot. Fields marked <span class="req">*</span> are required.
+        {% endif %}
+      </p>
+    </div>
+    <a class="btn ghost back-btn" href="{{ url_for('admin.manage_candidates') }}">← All candidates</a>
+  </div>
+
+  <form class="candidate-form" id="candidateForm" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-shell">
+      <div class="stack form-main">
+        <section class="glass glass-pad rise" aria-labelledby="basicHeading">
+          <div class="form-section-head">
+            <span class="form-step" aria-hidden="true">1</span>
+            <div>
+              <h2 id="basicHeading">Basic information</h2>
+              <p class="muted small">Identify the candidate and the position they are running for.</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label for="name">Full name <span class="req" aria-hidden="true">*</span></label>
+              <input id="name" name="name" type="text" required maxlength="120" autocomplete="name"
+                     placeholder="e.g. Maria Santos" value="{{ cand.name or '' }}"
+                     aria-describedby="nameHint">
+              <p class="field-hint" id="nameHint">Use the name exactly as it appears on official records.</p>
+            </div>
+
+            <div class="field">
+              <label for="position">Position <span class="req" aria-hidden="true">*</span></label>
+              <select id="position" name="position" required aria-describedby="positionHint">
+                <option value="" disabled {{ 'selected' if not cand.position }}>Select a position…</option>
+                {% for p in positions %}
+                  <option value="{{ p }}" {{ 'selected' if cand.position == p }}>{{ p }}</option>
+                {% endfor %}
+              </select>
+              <p class="field-hint" id="positionHint">
+                Missing a position? <a href="{{ url_for('admin.election') }}">Add it in Election settings</a>.
+              </p>
+            </div>
+
+            <div class="field full">
+              <label for="party">Political party / affiliation</label>
+              <input id="party" name="party" type="text" maxlength="120"
+                     placeholder="e.g. Student Unity Party" value="{{ cand.party or '' }}"
+                     aria-describedby="partyHint">
+              <p class="field-hint" id="partyHint">Optional. Leave blank for independent or non-partisan candidates.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="glass glass-pad rise" aria-labelledby="backgroundHeading">
+          <div class="form-section-head">
+            <span class="form-step" aria-hidden="true">2</span>
+            <div>
+              <h2 id="backgroundHeading">Background &amp; record</h2>
+              <p class="muted small">This information appears on the candidate’s public profile.</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="education">Educational background</label>
+            <input id="education" name="education" type="text" maxlength="300"
+                   placeholder="e.g. BS Public Administration, University of the Philippines"
+                   value="{{ cand.education or '' }}" aria-describedby="educationHint educationCount">
+            <div class="field-foot">
+              <p class="field-hint" id="educationHint">Include the school, degree and year if known.</p>
+              <span class="char-count" id="educationCount">0 / 300</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="biography">Biography</label>
+            <textarea id="biography" name="biography" maxlength="2000"
+                      placeholder="A short, factual background — current role, years of service, and notable record."
+                      aria-describedby="biographyHint biographyCount">{{ cand.biography or '' }}</textarea>
+            <div class="field-foot">
+              <p class="field-hint" id="biographyHint">Documented facts only — avoid slogans, promises or unverified claims.</p>
+              <span class="char-count" id="biographyCount">0 / 2000</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="qualifications">Qualifications</label>
+            <textarea id="qualifications" name="qualifications" maxlength="2000"
+                      placeholder="e.g. 5 years in student leadership; Chairperson, Student Council (2024–2025); Cum laude graduate"
+                      aria-describedby="qualificationsHint qualificationsCount">{{ cand.qualifications or '' }}</textarea>
+            <div class="field-foot">
+              <p class="field-hint" id="qualificationsHint">Separate each qualification with a semicolon ( ; ) — they are matched to voter priorities.</p>
+              <span class="char-count" id="qualificationsCount">0 / 2000</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stack form-aside" aria-label="Candidate photo and checklist">
+        <section class="glass glass-pad rise" aria-labelledby="photoHeading">
+          <div class="form-section-head">
+            <span class="form-step" aria-hidden="true">3</span>
+            <div>
+              <h2 id="photoHeading">Profile photo</h2>
+              <p class="muted small">A clear headshot helps voters recognise the candidate.</p>
+            </div>
+          </div>
+
+          <div class="photo-field">
+            <div class="photo-preview" id="photoPreview">
+              {% if cand.image %}
+                <img id="photoPreviewImg" src="{{ url_for('static', filename='images/candidates/' ~ cand.image) }}"
+                     alt="Current photo of {{ cand.name }}">
+              {% else %}
+                <div class="photo-preview-ph" id="photoPreviewPh" role="img" aria-label="No photo selected">{{ initials }}</div>
+              {% endif %}
+            </div>
+
+            <label class="upload-drop" id="uploadDrop" for="image">
+              <input class="upload-input" id="image" name="image" type="file"
+                     accept="image/png,image/jpeg,image/webp" aria-describedby="imageHint imageError">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <span class="upload-title" id="uploadTitle">Choose an image</span>
+              <span class="upload-sub">or drag and drop it here</span>
+            </label>
+
+            <p class="field-hint" id="imageHint">
+              PNG, JPG or WEBP · max 2 MB.{% if cand.image %} Leave empty to keep the current photo.{% endif %}
+            </p>
+            <p class="field-error" id="imageError" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <section class="glass glass-pad rise" aria-labelledby="tipsHeading">
+          <h2 id="tipsHeading">Before you save</h2>
+          <ul class="checklist">
+            <li>Full name matches the official record.</li>
+            <li>Position is the one the candidate is running for.</li>
+            <li>Biography contains documented facts only.</li>
+            <li>Qualifications are separated by semicolons.</li>
+            <li>Photo is clear, recent and appropriate.</li>
+          </ul>
+
+          <div class="form-progress">
+            <div class="row between">
+              <span class="small muted">Profile completeness</span>
+              <strong class="small" id="completenessLabel">0%</strong>
+            </div>
+            <div class="meter" id="completeness" role="progressbar" aria-label="Profile completeness"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <i id="completenessBar" style="width:0%"></i>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="form-footer glass glass-pad rise" aria-label="Save candidate">
+      <div class="form-actions">
+        <button class="btn lime" type="submit">{{ 'Save changes' if cand.id else 'Add candidate' }}</button>
+        {% if cand.id %}
+          <a class="btn ghost" href="{{ url_for('admin.candidate_recommendation', cid=cand.id) }}">Evidence &amp; platform</a>
+        {% endif %}
+        <a class="btn ghost" href="{{ url_for('admin.manage_candidates') }}">Cancel</a>
+        <span class="spacer"></span>
+        <span class="form-actions-note"><span class="req">*</span> Required field</span>
+      </div>
+    </section>
+  </form>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const form = document.getElementById('candidateForm');
+  if (!form) return;
+
+  const fileInput = document.getElementById('image');
+  const uploadDrop = document.getElementById('uploadDrop');
+  const uploadTitle = document.getElementById('uploadTitle');
+  const imageError = document.getElementById('imageError');
+  const preview = document.getElementById('photoPreview');
+  const MAX_BYTES = 2 * 1024 * 1024;
+  const ALLOWED = /\.(png|jpe?g|webp)$/i;
+
+  function showImageError(message) {
+    imageError.textContent = message;
+    imageError.hidden = false;
+  }
+
+  function clearImageError() {
+    imageError.textContent = '';
+    imageError.hidden = true;
+  }
+
+  function showPreview(url) {
+    let img = document.getElementById('photoPreviewImg');
+    const placeholder = document.getElementById('photoPreviewPh');
+    if (!img) {
+      img = document.createElement('img');
+      img.id = 'photoPreviewImg';
+      img.alt = 'Preview of the selected profile photo';
+      preview.appendChild(img);
+    }
+    img.src = url;
+    img.hidden = false;
+    if (placeholder) placeholder.hidden = true;
+  }
+
+  fileInput.addEventListener('change', function () {
+    clearImageError();
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      uploadTitle.textContent = 'Choose an image';
+      uploadDrop.classList.remove('has-file');
+      updateCompleteness();
+      return;
+    }
+    if (!ALLOWED.test(file.name)) {
+      showImageError('Please choose a PNG, JPG or WEBP image.');
+      fileInput.value = '';
+      uploadDrop.classList.remove('has-file');
+      updateCompleteness();
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      showImageError('That image is larger than 2 MB. Please choose a smaller file.');
+      fileInput.value = '';
+      uploadDrop.classList.remove('has-file');
+      updateCompleteness();
+      return;
+    }
+    showPreview(URL.createObjectURL(file));
+    uploadTitle.textContent = file.name;
+    uploadDrop.classList.add('has-file');
+    updateCompleteness();
+  });
+
+  ['dragenter', 'dragover'].forEach(function (eventName) {
+    uploadDrop.addEventListener(eventName, function (event) {
+      event.preventDefault();
+      uploadDrop.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (eventName) {
+    uploadDrop.addEventListener(eventName, function (event) {
+      event.preventDefault();
+      uploadDrop.classList.remove('dragover');
+    });
+  });
+  uploadDrop.addEventListener('drop', function (event) {
+    const files = event.dataTransfer && event.dataTransfer.files;
+    if (!files || !files.length) return;
+    const transfer = new DataTransfer();
+    transfer.items.add(files[0]);
+    fileInput.files = transfer.files;
+    fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  const counters = [
+    ['education', 300],
+    ['biography', 2000],
+    ['qualifications', 2000]
+  ];
+  counters.forEach(function (pair) {
+    const field = document.getElementById(pair[0]);
+    const output = document.getElementById(pair[0] + 'Count');
+    function refresh() {
+      output.textContent = field.value.length + ' / ' + pair[1];
+      output.classList.toggle('near-limit', field.value.length > pair[1] * 0.9);
+    }
+    field.addEventListener('input', refresh);
+    refresh();
+  });
+
+  const trackedFields = ['name', 'position', 'education', 'biography', 'qualifications'];
+  const completenessBar = document.getElementById('completenessBar');
+  const completenessLabel = document.getElementById('completenessLabel');
+  const completenessWrap = document.getElementById('completeness');
+
+  function updateCompleteness() {
+    let filled = trackedFields.filter(function (id) {
+      return document.getElementById(id).value.trim() !== '';
+    }).length;
+    const hasPhoto = (fileInput.files && fileInput.files.length > 0) ||
+      !!document.getElementById('photoPreviewImg');
+    if (hasPhoto) filled++;
+    const pct = Math.round((filled / (trackedFields.length + 1)) * 100);
+    completenessBar.style.width = pct + '%';
+    completenessLabel.textContent = pct + '%';
+    completenessWrap.setAttribute('aria-valuenow', String(pct));
+  }
+
+  form.addEventListener('input', updateCompleteness);
+  form.addEventListener('change', updateCompleteness);
+  updateCompleteness();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Confirm deletion{% endblock %}
+{% block content %}
+<main class="page" style="max-width:640px">
+  <section class="glass glass-pad rise">
+    <h1>Delete {{ cand.name }}?</h1>
+    <p>This permanently removes the candidate from the ballot. Candidates with recorded votes cannot be deleted until all ballots are reset.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="confirm_name">Type the candidate's full name to confirm: <strong>{{ cand.name }}</strong></label>
+        <input id="confirm_name" name="confirm_name" type="text" autocomplete="off" required></div>
+      <div class="row">
+        <button class="btn danger" type="submit">Delete permanently</button>
+        <a class="btn ghost" href="{{ url_for('admin.manage_candidates') }}">Cancel</a>
+      </div>
+    </form>
+  </section>
+</main>
+{% endblock %}

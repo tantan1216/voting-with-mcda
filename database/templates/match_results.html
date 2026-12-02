@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, pct %}
+{% block title %}My Candidate Match{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/questionnaire.css') }}">{% endblock %}
+{% block content %}
+<main class="page">
+  <section class="hero glass rise match-hero">
+    <div>
+      <span class="badge decision-badge"><span class="dot"></span> Decision support (optional)</span>
+      <h1 style="margin-top:.6rem">Your candidate match</h1>
+      <p style="max-width:70ch">Candidates are ranked within each position using the priorities you chose and the
+        evidence recorded in this demonstration database. A higher score means a closer match with your answers,
+        not a prediction of who will win.</p>
+      {% if groups %}
+      <div class="match-hero-stats">
+        <span><strong>{{ groups|length }}</strong> position{{ '' if groups|length == 1 else 's' }}</span>
+        <span><strong>{{ groups|map(attribute='candidates')|map('length')|sum }}</strong> candidate{{ '' if groups|map(attribute='candidates')|map('length')|sum == 1 else 's' }} ranked</span>
+      </div>
+      {% endif %}
+    </div>
+    <div class="row">
+      <a class="btn lime" href="{{ url_for('questionnaire.questionnaire') }}">Change my priorities</a>
+    </div>
+  </section>
+
+  {% if not groups %}
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <h2>No candidates to match yet</h2>
+    <p class="muted">An administrator has not added candidates with recorded evidence. You can still
+      <a href="{{ url_for('candidates.candidates') }}">browse the candidate list</a> or
+      <a href="{{ url_for('questionnaire.questionnaire') }}">change your answers</a>.</p>
+  </section>
+  {% else %}
+  <form method="post" action="{{ url_for('recommendations.comparison') }}" id="compareForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% for group in groups %}
+    <h2 class="section-title">{{ group.name }}</h2>
+    <div class="grid cols-2">
+      {% for candidate in group.candidates %}
+      {% set has_score = candidate.compatibility is not none %}
+      {% set is_top = has_score and candidate.rank == 1 %}
+      {% set score_class = '' %}
+      {% if has_score %}
+        {% set score_class = 'score-good' if candidate.compatibility >= 70 else ('score-mid' if candidate.compatibility >= 40 else 'score-low') %}
+      {% endif %}
+      <article class="glass match-card rise{{ ' top-match' if is_top }}">
+        <div class="match-card-head">
+          <div class="match-avatar">{{ avatar(candidate, 88) }}</div>
+          <div class="grow">
+            <div class="match-badges">
+              {% if is_top %}<span class="badge top-badge">Top match{{ ' (tied)' if candidate.tied }}</span>{% endif %}
+              {% if candidate.rank %}<span class="badge na rank-pill">#{{ candidate.rank }}{{ ' tied' if candidate.tied }}</span>{% endif %}
+            </div>
+            <h3>{{ candidate.name }}</h3>
+            <div class="small muted">{{ group.name }}</div>
+          </div>
+          <div class="match-score-block">
+            {% if has_score %}
+              <div class="match-score-ring {{ score_class }}" style="--score: {{ candidate.compatibility }};">
+                <b>{{ pct(candidate.compatibility) }}</b>
+                <small>match</small>
+              </div>
+            {% else %}
+              <div class="match-score-empty">
+                <strong>Insufficient evidence</strong>
+                <small>No reliable score</small>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if has_score %}
+        <div class="match-meter">
+          <div class="meter" aria-label="Compatibility {{ pct(candidate.compatibility) }}">
+            <i style="width:{{ candidate.compatibility }}%"></i>
+          </div>
+        </div>
+        {% endif %}
+
+        <p class="match-summary">{{ candidate.explanation.summary }}</p>
+
+        <details class="why-panel">
+          <summary class="why-summary">
+            <span class="why-icon" aria-hidden="true">?</span>
+            <span class="why-heading">
+              <strong>Why this candidate aligns with your priorities</strong>
+              <span class="small muted">
+                {% if has_score and candidate.coverage is not none %}
+                  Evidence covered {{ pct(candidate.coverage * 100, 0) }} of the importance you assigned.
+                {% else %}
+                  There is not enough usable evidence to explain a reliable score.
+                {% endif %}
+              </span>
+            </span>
+            <span class="why-toggle" aria-hidden="true">+</span>
+          </summary>
+
+          <div class="why-body">
+            <div class="why-section">
+              <h4 class="why-label why-good">Where they align with you</h4>
+              <ul class="why-list">
+                {% for line in candidate.explanation.strengths %}<li>{{ line }}</li>{% endfor %}
+              </ul>
+            </div>
+
+            <div class="why-section">
+              <h4 class="why-label why-warn">Where the alignment is weaker</h4>
+              <ul class="why-list">
+                {% for line in candidate.explanation.weaknesses %}<li>{{ line }}</li>{% endfor %}
+              </ul>
+            </div>
+
+            {% if candidate['items'] %}
+            <div class="why-section">
+              <h4 class="why-label">Priority by priority</h4>
+              <ul class="priority-list">
+                {% for item in candidate['items']|sort(attribute='match', reverse=true) %}
+                {% set item_class = 'score-good' if item.match >= 70 else ('score-low' if item.match < 50 else 'score-mid') %}
+                <li class="priority-row">
+                  <div class="priority-copy">
+                    <strong>{{ item.name }}</strong>
+                    <span class="small muted">
+                      {{ 'Policy topic' if item.type == 'policy' else 'Qualification' }}
+                      · importance {{ item.weight }}/10
+                      {% if item.type == 'policy' and item.user_preference is not none %}
+                        · you prefer {{ item.user_preference }}/5, candidate is {{ item.candidate_value }}/5
+                      {% elif item.type != 'policy' %}
+                        · candidate scored {{ item.candidate_value }}/10
+                      {% endif %}
+                    </span>
+                  </div>
+                  <div class="priority-match">
+                    <span class="priority-score {{ item_class }}">{{ pct(item.match, 0) }}</span>
+                    <span class="priority-bar" aria-hidden="true"><i style="width:{{ item.match }}%"></i></span>
+                  </div>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+
+            {% if candidate.missing %}
+            <div class="why-section">
+              <h4 class="why-label why-note">Evidence left out</h4>
+              <ul class="why-list">
+                {% for line in candidate.explanation.missing %}<li>{{ line }}</li>{% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+          </div>
+        </details>
+
+        <div class="match-actions">
+          <a class="btn small ghost" href="{{ url_for('recommendations.breakdown', candidate_id=candidate.candidate_id) }}">Score breakdown</a>
+          <a class="btn small ghost" href="{{ url_for('candidates.profile', candidate_id=candidate.candidate_id) }}">Candidate profile</a>
+          <label class="compare-picker">
+            <input type="checkbox" name="candidate_ids" value="{{ candidate.candidate_id }}">
+            <span>Compare</span>
+          </label>
+        </div>
+
+        {% if candidate.missing %}
+        <p class="match-note">{{ candidate.missing|length }} selected item{{ '' if candidate.missing|length == 1 else 's' }}
+          had no usable evidence and {{ 'was' if candidate.missing|length == 1 else 'were' }} left out.</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+    {% endfor %}
+
+    <div class="glass glass-pad rise compare-bar">
+      <div class="compare-bar-copy">
+        <span class="compare-icon" aria-hidden="true">⇄</span>
+        <div>
+          <strong>Compare candidates side by side</strong>
+          <p class="small muted" style="margin:.2rem 0 0">Tick two or more candidates above, then open the comparison table.</p>
+        </div>
+      </div>
+      <button class="btn lime" type="submit" id="compareButton" disabled>Compare selected</button>
+    </div>
+  </form>
+  {% endif %}
+
+  <div class="disclaimer-box">
+    <strong>How to read this page.</strong> Compatibility scores are decision support only. They use the answers you
+    selected, exclude missing evidence rather than treating it as zero, and exclude unverified evidence unless you
+    opted in. They do not affect the ballot count or the election tally.
+  </div>
+
+  <form method="post" action="{{ url_for('recommendations.clear') }}" style="margin-top:1rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn ghost small" type="submit">Clear my saved questionnaire answers</button>
+  </form>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/recommendation.js') }}"></script>{% endblock %}

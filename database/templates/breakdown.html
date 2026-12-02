@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, pct, source, status_badge %}
+{% block title %}Score Breakdown — {{ candidate.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/questionnaire.css') }}">{% endblock %}
+{% block content %}
+<main class="page">
+  <p class="small"><a href="{{ url_for('recommendations.results') }}">← Back to my matches</a></p>
+
+  <section class="hero glass rise">
+    <div class="match-card-head">
+      {{ avatar(candidate, 82) }}
+      <div>
+        <span class="badge">Decision support — not election results</span>
+        <h1 style="margin:.45rem 0">{{ candidate.name }}</h1>
+        <p class="muted" style="margin:0">{{ candidate.position }} · Score breakdown</p>      </div>
+    </div>
+    <div class="match-score">
+      {% if result.compatibility is none %}
+      <b style="font-size:1.2rem">Insufficient evidence</b>
+      <small>no reliable score</small>
+      {% else %}
+      <b>{{ pct(result.compatibility) }}</b>
+      <small>compatibility</small>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <h2>What this means</h2>
+    <p>{{ result.explanation.summary }}</p>
+    <p class="small muted">Usable evidence covers {{ pct(result.coverage * 100, 0) }} of the importance you assigned.
+      The minimum for showing a score is {{ pct(min_evidence_coverage * 100, 0) }}.</p>
+
+    <div class="two-col">
+      <div class="explain">
+        <strong>Strengths</strong>
+        <ul class="breakdown-list">
+          {% for line in result.explanation.strengths %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+      </div>
+      <div class="explain">
+        <strong>Weaker areas</strong>
+        <ul class="breakdown-list">
+          {% for line in result.explanation.weaknesses %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <h2>Scored items</h2>
+    <div class="table-wrap"><table>
+      <thead>
+        <tr>
+          <th>Topic</th><th>Type</th><th>Your priority</th><th>Candidate</th>
+          <th>Match</th><th>Contribution</th><th>Evidence</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in result['items'] %}
+        <tr>
+          <td><strong>{{ item.name }}</strong>{% if item.explanation %}<div class="small muted">{{ item.explanation }}</div>{% endif %}</td>
+          <td>{{ 'Policy' if item.type == 'policy' else 'Qualification' }}</td>
+          <td>
+            {{ item.weight }}/10 importance
+            {% if item.user_preference is not none %}<div class="small muted">preferred emphasis {{ item.user_preference }}/5</div>{% endif %}
+          </td>
+          <td>
+            {% if item.type == 'policy' %}{{ item.candidate_value }}/5 position{% else %}{{ item.candidate_value }}/10 score{% endif %}
+          </td>
+          <td><span class="{{ 'score-good' if item.match >= 70 else ('score-low' if item.match < 50 else 'score-mid') }}">{{ pct(item.match) }}</span></td>
+          <td>{{ pct(item.contribution, 1) }}<div class="small muted">of final score</div></td>
+          <td class="evidence">{{ source(item.source) }}</td>
+          <td>{{ status_badge(item.verified) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="muted">No usable evidence was found for your selected priorities.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <h2>Evidence left out</h2>
+    {% if result.missing %}
+    <ul class="breakdown-list">
+      {% for entry in result.missing %}
+      <li><strong>{{ entry.name }}</strong> ({{ entry.type }}) — {{ entry.reason }}.
+        {% if entry.reason == 'Unverified' %}Tick “Also use unverified evidence” on the questionnaire to include it.{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No gaps: every selected priority had usable evidence for this candidate.</p>
+    {% endif %}
+  </section>
+
+  <section class="glass glass-pad rise calc-box" style="margin-top:1.2rem">
+    <h2>How the score was calculated</h2>
+    <p>{{ result.explanation.how_calculated }}</p>
+    <p class="small muted">{{ result.explanation.disclaimer }}</p>
+    <div class="row">
+      <a class="btn ghost" href="{{ url_for('recommendations.comparison') }}">Compare candidates</a>
+      <a class="btn ghost" href="{{ url_for('recommendations.results') }}">Back to my matches</a>
+      <a class="btn ghost" href="{{ url_for('questionnaire.questionnaire') }}">Change my priorities</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

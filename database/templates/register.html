@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Student Registration{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<main class="login-wrap">
+  <section class="login-card auth-card glass rise">
+    <div class="login-left">
+      <div class="uni">
+        <img src="{{ url_for('static', filename='images/plmun-logo.png') }}" alt="PLMun logo">
+      </div>
+      <h1>{{ election.title }}</h1>
+      <p class="muted">Create your student account with your official @{{ email_domain }} email. You will receive a one-time code to verify that the address belongs to you.</p>
+      <div class="status-pill"><span class="dot"></span> Election status: {{ election.status }}</div>
+      <ul class="auth-points">
+        <li>One account per Student ID Number</li>
+        <li>One account per institutional email</li>
+        <li>Verification code expires after {{ otp_ttl_minutes }} minutes</li>
+      </ul>
+      <div class="building" role="img" aria-label="University main building illustration"></div>
+    </div>
+
+    <div class="login-right">
+      <h2>Student Registration</h2>
+      <p class="muted small auth-intro">All fields are required. Personal email providers (Gmail, Yahoo, Outlook, etc.) are not accepted.</p>
+
+      {% if errors.get('_form') %}<div class="auth-alert error">{{ errors.get('_form') }}</div>{% endif %}
+
+      <form method="post" id="registerForm" class="auth-form" autocomplete="on" novalidate
+            data-email-domain="{{ email_domain }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="full_name">Full Name</label>
+          <input id="full_name" name="full_name" type="text" required maxlength="120"
+                 autocomplete="name" placeholder="Juan Dela Cruz"
+                 value="{{ form_data.get('full_name', '') }}"
+                 aria-describedby="full_name_error"
+                 class="{{ 'invalid' if errors.get('full_name') }}">
+          <p class="field-error" id="full_name_error" data-error-for="full_name" {% if not errors.get('full_name') %}hidden{% endif %}>{{ errors.get('full_name', '') }}</p>
+        </div>
+
+        <div class="field">
+          <label for="student_id">Student ID Number</label>
+          <input id="student_id" name="student_id" type="text" required maxlength="8"
+                 inputmode="numeric" pattern="[0-9]{8}"
+                 autocomplete="username" placeholder="8-digit Student ID"
+                 value="{{ form_data.get('student_id', '') }}"
+                 aria-describedby="student_id_hint student_id_error"
+                 class="{{ 'invalid' if errors.get('student_id') }}">
+          <p class="hint" id="student_id_hint">Enter the 8-digit number on your institutional student record.</p>
+          <p class="field-error" id="student_id_error" data-error-for="student_id" {% if not errors.get('student_id') %}hidden{% endif %}>{{ errors.get('student_id', '') }}</p>
+        </div>
+
+        <div class="field">
+          <label for="email">Institutional Email Address</label>
+          <input id="email" name="email" type="email" required maxlength="254"
+                 autocomplete="email" inputmode="email" placeholder="student_course@{{ email_domain }}"
+                 value="{{ form_data.get('email', '') }}"
+                 aria-describedby="email_hint email_error"
+                 class="{{ 'invalid' if errors.get('email') }}">
+          <p class="hint" id="email_hint">Only <strong>@{{ email_domain }}</strong> addresses are accepted.</p>
+          <p class="field-error" id="email_error" data-error-for="email" {% if not errors.get('email') %}hidden{% endif %}>{{ errors.get('email', '') }}</p>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" required
+                     minlength="{{ min_password_length }}" maxlength="128"
+                     autocomplete="new-password" placeholder="••••••••"
+                     aria-describedby="password_hint password_error"
+                     class="{{ 'invalid' if errors.get('password') }}">
+              <button class="password-toggle" id="passwordToggle" type="button" aria-label="Show password" aria-controls="password" aria-pressed="false" title="Show password">
+                <svg data-icon="eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg data-icon="eye-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path>
+                  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+                  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path>
+                  <path d="m2 2 20 20"></path>
+                </svg>
+              </button>
+            </div>
+            <p class="hint" id="password_hint">At least {{ min_password_length }} characters.</p>
+            <p class="field-error" id="password_error" data-error-for="password" {% if not errors.get('password') %}hidden{% endif %}>{{ errors.get('password', '') }}</p>
+          </div>
+          <div class="field">
+            <label for="confirm_password">Confirm Password</label>
+            <div class="password-field">
+              <input id="confirm_password" name="confirm_password" type="password" required
+                     minlength="{{ min_password_length }}" maxlength="128"
+                     autocomplete="new-password" placeholder="••••••••"
+                     aria-describedby="confirm_password_error"
+                     class="{{ 'invalid' if errors.get('confirm_password') }}">
+              <button class="password-toggle" id="confirmPasswordToggle" type="button" aria-label="Show password" aria-controls="confirm_password" aria-pressed="false" title="Show password">
+                <svg data-icon="eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+                <svg data-icon="eye-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path>
+                  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+                  <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0 .696 10.75 10.75 0 0 1 4.446-5.143"></path>
+                  <path d="m2 2 20 20"></path>
+                </svg>
+              </button>
+            </div>
+            <p class="field-error" id="confirm_password_error" data-error-for="confirm_password" {% if not errors.get('confirm_password') %}hidden{% endif %}>{{ errors.get('confirm_password', '') }}</p>
+          </div>
+        </div>
+
+        <button class="btn block" type="submit">Create account &amp; send code</button>
+      </form>
+
+      <div class="auth-links">
+        <span class="muted small">Already have an account?</span>
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+      </div>
+      <p class="login-note">Your password is stored as a one-way hash. The verification code is never shown on this page.</p>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>{% endblock %}

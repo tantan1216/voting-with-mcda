@@ -1,0 +1,501 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, source, status_badge %}
+{% block title %}Evidence &amp; Platform — {{ cand.name }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/questionnaire.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/evidence.css') }}">
+{% endblock %}
+{% block content %}
+<main class="page evidence-page">
+  <nav class="evidence-breadcrumb" aria-label="Breadcrumb">
+    <a href="{{ url_for('admin.manage_candidates') }}">← Candidate management</a>
+    <span aria-hidden="true">/</span>
+    <span>{{ cand.name }}</span>
+  </nav>
+
+  <section class="hero evidence-hero glass rise">
+    <div class="match-card-head">
+      {{ avatar(cand, 84) }}
+      <div class="evidence-hero-copy">
+        <span class="badge admin-badge">Decision-support evidence</span>
+        <h1>{{ cand.name }}</h1>
+        <p class="muted">{{ cand.position }} · qualification evidence and policy platform</p>
+      </div>
+    </div>
+    <div class="row evidence-hero-actions">
+      <a class="btn ghost" href="{{ url_for('admin.edit_candidate', cid=cand.id) }}">Edit candidate details</a>
+      <a class="btn ghost" href="{{ url_for('candidates.profile', candidate_id=cand.id) }}">Preview profile</a>
+    </div>
+  </section>
+
+  <div class="evidence-stats">
+    <div class="glass evidence-stat">
+      <span class="evidence-stat-label">Criteria assessed</span>
+      <strong>{{ evidence_stats.scored }}<small>/{{ evidence_stats.criteria }}</small></strong>
+      <div class="meter" aria-hidden="true">
+        <i {{ {'style': 'width: ' ~ ((100 * evidence_stats.scored / evidence_stats.criteria)|round|int if evidence_stats.criteria else 0) ~ '%'}|xmlattr }}></i>
+      </div>
+    </div>
+    <div class="glass evidence-stat">
+      <span class="evidence-stat-label">Verified criteria</span>
+      <strong>{{ evidence_stats.verified }}<small>/{{ evidence_stats.criteria }}</small></strong>
+      <div class="meter" aria-hidden="true">
+        <i {{ {'style': 'width: ' ~ ((100 * evidence_stats.verified / evidence_stats.criteria)|round|int if evidence_stats.criteria else 0) ~ '%'}|xmlattr }}></i>
+      </div>
+    </div>
+    <div class="glass evidence-stat">
+      <span class="evidence-stat-label">Platforms recorded</span>
+      <strong>{{ evidence_stats.platforms }}</strong>
+      <span class="small muted">policy positions</span>
+    </div>
+    <div class="glass evidence-stat">
+      <span class="evidence-stat-label">Platforms verified</span>
+      <strong>{{ evidence_stats.verified_platforms }}<small>/{{ evidence_stats.platforms }}</small></strong>
+      <span class="small muted">backed by a checkable source</span>
+    </div>
+  </div>
+
+  <section class="glass glass-pad rise evidence-intro" aria-labelledby="evidenceHelpHeading">
+    <div class="evidence-intro-copy">
+      <span class="eyebrow">How this page works</span>
+      <h2 id="evidenceHelpHeading">Evidence first, scores second</h2>
+      <p class="muted">
+        This page turns candidate documents into fair, comparable evidence for the recommendation engine.
+        A score is only as useful as the record behind it, so write down what was verified and where
+        another reviewer can check it.
+      </p>
+    </div>
+    <ul class="evidence-principles">
+      <li>
+        <strong>Only verified entries are scored.</strong>
+        Missing evidence is never treated as zero; it is excluded and the coverage gap is reported.
+      </li>
+      <li>
+        <strong>A strong source is specific.</strong>
+        Name the office or issuer, the document title, the date, and a reference number or URL.
+      </li>
+      <li>
+        <strong>Write facts, not impressions.</strong>
+        Describe what was done, when, and who can confirm it. Keep opinions out of the explanation.
+      </li>
+      <li>
+        <strong>Checks, scores and status are automatic.</strong>
+        The source is checked, the score is calculated, and the status is set as you type. A score
+        of 4 or higher marks the evidence verified; 3 or lower marks it unverified. Always review
+        the original document.
+      </li>
+    </ul>
+  </section>
+
+  <section class="glass glass-pad rise evidence-section" id="evaluations" aria-labelledby="evaluationsHeading">
+    <header class="evidence-section-head">
+      <div>
+        <h2 id="evaluationsHeading">Qualification evaluations</h2>
+        <p class="muted small">
+          Each criterion is scored automatically from its documented reason and evidence source as
+          you type. Open a criterion for guidance and suggested documents. Clear both fields to
+          remove an existing evaluation.
+        </p>
+        <p class="criterion-legend">
+          <span class="badge ok">Verified</span><span class="small muted">score 4 or higher</span>
+          <span class="badge warn">Unverified</span><span class="small muted">score 3 or lower</span>
+        </p>
+      </div>
+      <div class="evidence-section-meter">
+        <span class="small muted">{{ evidence_stats.scored }} of {{ evidence_stats.criteria }} scored</span>
+        <div class="meter" aria-hidden="true">
+          <i {{ {'style': 'width: ' ~ ((100 * evidence_stats.scored / evidence_stats.criteria)|round|int if evidence_stats.criteria else 0) ~ '%'}|xmlattr }}></i>
+        </div>
+      </div>
+    </header>
+
+    <form method="post" action="{{ url_for('admin.save_evaluations', cid=cand.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% for c in criteria %}
+      {% set e = evaluations.get(c.id, dict()) %}
+      <article class="criterion-card {{ 'is-verified' if e.get('verification_status') == 'verified' else 'is-unverified' }}">
+        <header class="criterion-head">
+          <span class="criterion-index" aria-hidden="true">{{ loop.index }}</span>
+          <div class="criterion-title">
+            <h3>{{ c.name }}</h3>
+            <p class="criterion-purpose">{{ c.guidance.purpose }}</p>
+          </div>
+          <div class="criterion-meta">
+            <div class="criterion-score">
+              <label class="criterion-meta-label" for="score-{{ c.id }}">Score</label>
+              <div class="score-chip">
+                <input id="score-{{ c.id }}" name="score__{{ c.id }}" type="number" min="1" max="10"
+                       class="auto-score-input" readonly placeholder="—"
+                       value="{{ e.get('score', '') if e.get('score') is not none else '' }}"
+                       data-endpoint="{{ url_for('admin.score_evidence_endpoint', cid=cand.id) }}"
+                       data-criterion="{{ c.name }}"
+                       data-explanation="explanation-{{ c.id }}"
+                       data-source="source-{{ c.id }}"
+                       data-status="status-{{ c.id }}"
+                       data-status-display="status-display-{{ c.id }}"
+                       data-result="score-result-{{ c.id }}"
+                       data-source-result="source-result-{{ c.id }}"
+                       aria-describedby="scoreHint-{{ c.id }}">
+                <span aria-hidden="true">/10</span>
+              </div>
+            </div>
+            <div class="criterion-status">
+              <span class="criterion-meta-label">Verification</span>
+              <input id="status-{{ c.id }}" name="status__{{ c.id }}" type="hidden"
+                     value="{{ e.get('verification_status', 'unverified') }}">
+              <div class="status-auto" id="status-display-{{ c.id }}" aria-live="polite">
+                <span class="badge {{ 'ok' if e.get('verification_status') == 'verified' else 'warn' }}">
+                  {{ 'Verified' if e.get('verification_status') == 'verified' else 'Unverified' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <details class="criterion-guide">
+          <summary class="criterion-guide-summary">
+            <span class="guide-icon" aria-hidden="true">?</span>
+            <span class="guide-heading">
+              <strong>Why it matters &amp; how to verify it</strong>
+              <span class="small muted">Suggested documents and the scoring guide</span>
+            </span>
+            <span class="guide-toggle" aria-hidden="true">+</span>
+          </summary>
+          <div class="guide-body">
+            <div class="guide-block">
+              <h4>Why it is important</h4>
+              <p>{{ c.guidance.why }}</p>
+            </div>
+            <div class="guide-block">
+              <h4>Documents that can verify it</h4>
+              <ul class="guide-docs">
+                {% for document in c.guidance.documents %}<li>{{ document }}</li>{% endfor %}
+              </ul>
+            </div>
+            <div class="guide-block guide-block-wide">
+              <h4>Scoring guide</h4>
+              <p class="rubric">{{ c.rubric }}</p>
+            </div>
+          </div>
+        </details>
+
+        <div class="criterion-evidence">
+          <div class="criterion-evidence-head">
+            <h4>Evidence</h4>
+            <span class="small muted" id="scoreHint-{{ c.id }}">
+              Scored automatically as you type
+            </span>
+          </div>
+          <div class="form-grid criterion-fields">
+            <div class="field">
+              <label for="explanation-{{ c.id }}">Documented reason for the score</label>
+              <input id="explanation-{{ c.id }}" name="explanation__{{ c.id }}" type="text" maxlength="2000"
+                     value="{{ e.get('explanation', '') }}"
+                     placeholder="e.g. Managed a P50,000 events budget with no deficit (2025)."
+                     aria-describedby="explanationHint-{{ c.id }}">
+              <p class="field-hint" id="explanationHint-{{ c.id }}">One factual sentence: what was done, when, and who can confirm it.</p>
+            </div>
+            <div class="field">
+              <label for="source-{{ c.id }}">Evidence source</label>
+              <div class="source-input-row">
+                <input id="source-{{ c.id }}" name="source__{{ c.id }}" type="text" maxlength="500"
+                       value="{{ e.get('evidence_source', '') }}"
+                       placeholder="e.g. OSA Certificate of Good Standing, Ref. OSA-2026-0142, 12 May 2026"
+                       aria-describedby="sourceHint-{{ c.id }}">
+                <button type="button" class="btn small ghost source-check"
+                        data-endpoint="{{ url_for('admin.verify_source_endpoint', cid=cand.id) }}"
+                        data-source="source-{{ c.id }}"
+                        data-claim="explanation-{{ c.id }}"
+                        data-status="status-{{ c.id }}"
+                        data-status-display="status-display-{{ c.id }}"
+                        data-result="source-result-{{ c.id }}">check</button>
+              </div>
+              <p class="field-hint" id="sourceHint-{{ c.id }}">
+                Include the issuer, document title, date, and a reference number or URL.
+                {% if ai_source_review_enabled %}
+                “AI check” adds a language-model second opinion to the offline rule check.
+                {% else %}
+                AI review is not configured; the offline rule checker still runs automatically.
+                {% endif %}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="score-result" id="score-result-{{ c.id }}" aria-live="polite" hidden></div>
+        <div class="source-result" id="source-result-{{ c.id }}" aria-live="polite" hidden></div>
+      </article>
+      {% else %}
+      <p class="muted">No criteria are configured.</p>
+      {% endfor %}
+
+      <div class="row between evidence-save-actions">
+        <span class="small muted">
+          <strong>{{ evidence_stats.scored }}</strong> of {{ evidence_stats.criteria }} criteria scored ·
+          <strong>{{ evidence_stats.verified }}</strong> verified
+        </span>
+        <button class="btn lime" type="submit">Save evaluations</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="glass glass-pad rise evidence-section" id="platforms" aria-labelledby="platformsHeading">
+    <header class="evidence-section-head">
+      <div>
+        <h2 id="platformsHeading">Policy platform</h2>
+        <p class="muted small">
+          Record what the candidate says they will do. A position of 1 means strongly disagree and
+          5 means strongly agree with the policy topic. Leave it blank when the candidate has no
+          recorded position.
+        </p>
+      </div>
+      <span class="badge na">{{ evidence_stats.platforms }} recorded</span>
+    </header>
+
+    <div class="platform-note">
+      <strong>Why the source matters:</strong> a platform is a promise, not proof of delivery.
+      Attach the page, speech, or document where the position was published so voters can read it
+      themselves. Keep the entry unverified when the source cannot be checked.
+    </div>
+
+    {% if platforms %}
+    <div class="platform-grid">
+      {% for p in platforms %}
+      <article class="platform-card">
+        <div class="row between platform-card-head">
+          <h3>{{ p.title }}</h3>
+          {{ status_badge(p.verification_status == 'verified') }}
+        </div>
+        <div class="platform-tags">
+          {% if p.category_name %}<span class="badge na">{{ p.category_name }}</span>{% endif %}
+          {% if p.position_value %}<span class="badge na">Position {{ p.position_value }}/5</span>{% endif %}
+        </div>
+        <p class="small platform-description">{{ p.description or 'No description recorded.' }}</p>
+        <p class="small muted platform-source">Source: {{ source(p.source) }}</p>
+        <div class="actions platform-actions">
+          <button type="button" class="btn small ghost platform-edit"
+                  data-action="{{ url_for('admin.edit_platform', pid=p.id) }}"
+                  data-title="{{ p.title }}"
+                  data-category="{{ p.policy_category_id or '' }}"
+                  data-position="{{ p.position_value or '' }}"
+                  data-description="{{ p.description or '' }}"
+                  data-source="{{ p.source or '' }}"
+                  data-status="{{ p.verification_status or 'unverified' }}">Edit</button>
+          <form method="post" action="{{ url_for('admin.delete_platform', pid=p.id) }}"
+                onsubmit="return confirm('Remove this policy platform?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn small danger" type="submit">Delete</button>
+          </form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="evidence-empty">
+      <span class="evidence-empty-icon" aria-hidden="true">◎</span>
+      <div>
+        <strong>No policy platforms recorded yet.</strong>
+        <p class="small muted">Add the first platform below. A clear, sourced position is more useful
+          to voters than a long list of slogans.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    {% set p = edit_platform %}
+    <details class="evidence-disclosure" id="editPlatform"
+             {% if p %}open{% else %}hidden{% endif %}>
+      <summary>
+        <span>Edit platform</span>
+        <span class="small muted" id="editPlatformLabel">
+          {{ p.title if p else 'Select a platform to edit' }}
+        </span>
+      </summary>
+      <form id="editPlatformForm" method="post"
+            {% if p %}action="{{ url_for('admin.edit_platform', pid=p.id) }}"{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="edit-title">Title <span class="req">*</span></label>
+            <input id="edit-title" name="title" type="text" required maxlength="160"
+                   value="{{ p.title if p else '' }}">
+            <p class="field-hint">Short and specific, e.g. “Extend library hours to 10 p.m.”</p>
+          </div>
+          <div class="field">
+            <label for="edit-category">Policy category</label>
+            <select id="edit-category" name="policy_category_id">
+              <option value="">No category</option>
+              {% for cat in policy_categories %}
+              <option value="{{ cat.id }}" {{ 'selected' if p and p.policy_category_id == cat.id }}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+            <p class="field-hint">Used to match the platform with voter priorities.</p>
+          </div>
+          <div class="field">
+            <label for="edit-position">Position (1–5)</label>
+            <select id="edit-position" name="position_value">
+              <option value="">Not Available</option>
+              {% for value in range(1, 6) %}
+              <option value="{{ value }}" {{ 'selected' if p and p.position_value == value }}>{{ value }}</option>
+              {% endfor %}
+            </select>
+            <p class="field-hint">1 = strongly disagree · 5 = strongly agree.</p>
+          </div>
+          <div class="field full">
+            <label for="edit-description">Description</label>
+            <textarea id="edit-description" name="description" maxlength="2000">{{ (p.description or '') if p else '' }}</textarea>
+            <p class="field-hint">Describe the concrete action, target group, and timeline. Avoid slogans.</p>
+          </div>
+          <div class="field">
+            <label for="edit-source">Source</label>
+            <div class="source-input-row">
+              <input id="edit-source" name="source" type="text" maxlength="500"
+                     value="{{ (p.source or '') if p else '' }}">
+              <button type="button" class="btn small ghost source-check"
+                      data-endpoint="{{ url_for('admin.verify_source_endpoint', cid=cand.id) }}"
+                      data-source="edit-source"
+                      data-claim="edit-description"
+                      data-status="edit-status"
+                      data-result="edit-source-result">check</button>
+            </div>
+            <p class="field-hint">Platform page, URL, speech transcript, or file reference.</p>
+            <div class="source-result" id="edit-source-result" hidden></div>
+          </div>
+          <div class="field">
+            <label for="edit-status">Verification</label>
+            <select id="edit-status" name="verification_status">
+              <option value="unverified" {{ 'selected' if not p or p.verification_status == 'unverified' }}>Unverified</option>
+              <option value="verified" {{ 'selected' if p and p.verification_status == 'verified' }}>Verified</option>
+            </select>
+            <p class="field-hint">Verified means the source can be checked, not that you agree with it.</p>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn lime" type="submit">Save changes</button>
+          <button class="btn ghost" type="button" id="cancelPlatformEdit">Cancel</button>
+        </div>
+      </form>
+    </details>
+
+    <details class="evidence-disclosure" id="addPlatform" {% if not platforms %}open{% endif %}>
+      <summary>
+        <span>Add a platform</span>
+        <span class="small muted">One clear promise with a checkable source</span>
+      </summary>
+      <form id="addPlatformForm" method="post" action="{{ url_for('admin.add_platform', cid=cand.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-grid">
+          <div class="field full">
+            <label for="add-title">Title <span class="req">*</span></label>
+            <input id="add-title" name="title" type="text" required maxlength="160"
+                   placeholder="e.g. Extend library hours">
+            <p class="field-hint">Short and specific, e.g. “Extend library hours to 10 p.m.”</p>
+          </div>
+          <div class="field">
+            <label for="add-category">Policy category</label>
+            <select id="add-category" name="policy_category_id">
+              <option value="">No category</option>
+              {% for cat in policy_categories %}
+              <option value="{{ cat.id }}" data-name="{{ cat.name }}">{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+            <p class="field-hint">Used to match the platform with voter priorities.</p>
+          </div>
+          <div class="field">
+            <label for="add-position">Position (1–5)</label>
+            <select id="add-position" name="position_value">
+              <option value="">Not Available</option>
+              {% for value in range(1, 6) %}<option value="{{ value }}">{{ value }}</option>{% endfor %}
+            </select>
+            <p class="field-hint">1 = strongly disagree · 5 = strongly agree.</p>
+          </div>
+          <div class="field full">
+            <label for="add-description">Description</label>
+            <textarea id="add-description" name="description" maxlength="2000"></textarea>
+            <p class="field-hint">Describe the concrete action, target group, and timeline. Avoid slogans.</p>
+          </div>
+          <div class="field">
+            <label for="add-source">Source</label>
+            <div class="source-input-row">
+              <input id="add-source" name="source" type="text" maxlength="500"
+                     placeholder="e.g. Platform document p.3, or https://…">
+              <button type="button" class="btn small ghost source-check"
+                      data-endpoint="{{ url_for('admin.verify_source_endpoint', cid=cand.id) }}"
+                      data-source="add-source"
+                      data-claim="add-description"
+                      data-status="add-status"
+                      data-result="add-source-result">AI check</button>
+            </div>
+            <p class="field-hint">Platform page, URL, speech transcript, or file reference.</p>
+            <div class="source-result" id="add-source-result" hidden></div>
+          </div>
+          <div class="field">
+            <label for="add-status">Verification</label>
+            <select id="add-status" name="verification_status">
+              <option value="unverified">Unverified</option>
+              <option value="verified">Verified</option>
+            </select>
+            <p class="field-hint">Verified means the source can be checked, not that you agree with it.</p>
+          </div>
+        </div>
+        <button class="btn lime" type="submit">Add platform</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="glass glass-pad rise evidence-section" id="suggestions" aria-labelledby="suggestionsHeading">
+    <header class="evidence-section-head">
+      <div>
+        <span class="section-kicker"><span class="dot" aria-hidden="true"></span>Local keyword classifier</span>
+        <h2 id="suggestionsHeading">NLP policy suggestions</h2>
+        <p class="muted small">
+          Paste a candidate statement or campaign text. The classifier will suggest policy
+          categories and keywords. Suggestions are prompts for the administrator — nothing is saved
+          automatically.
+        </p>
+      </div>
+    </header>
+
+    <div class="suggestion-layout">
+      <aside class="suggestion-help" aria-labelledby="suggestionHelpTitle">
+        <div class="suggestion-help-head">
+          <span class="suggestion-icon" aria-hidden="true">◆</span>
+          <h3 id="suggestionHelpTitle">Good input to paste</h3>
+        </div>
+        <ul class="evidence-principles compact">
+          <li>A paragraph from the candidate's platform or speech.</li>
+          <li>Specific student issues, services, or campus areas.</li>
+          <li>The original wording — do not add promises yourself.</li>
+        </ul>
+        <p class="suggestion-note">
+          The classifier only helps you find the right category. You still decide the title,
+          position, and verification status.
+        </p>
+      </aside>
+
+      <form id="suggestionForm" class="suggestion-form" method="post" action="{{ url_for('admin.policy_suggestions', cid=cand.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field suggestion-field">
+          <div class="suggestion-field-head">
+            <label for="statement">Candidate statement</label>
+            <span class="suggestion-count" id="statementCount">0 / 4,000</span>
+          </div>
+          <textarea id="statement" name="statement" maxlength="4000"
+                    aria-describedby="statementHint statementCount"
+                    placeholder="e.g. I will improve student welfare and mental health support, upgrade campus facilities and Wi-Fi, and publish transparent budget reports."></textarea>
+          <p class="field-hint" id="statementHint">Long text is fine — the classifier looks for topic keywords.</p>
+        </div>
+        <div class="suggestion-actions">
+          <span class="suggestion-privacy small muted">Nothing is saved until you add a platform.</span>
+          <button class="btn lime" type="submit" id="suggestButton">
+            <span aria-hidden="true">✦</span>
+            <span id="suggestButtonLabel">Suggest policy topics</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div id="suggestionResults" class="suggestion-results" aria-live="polite" hidden></div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/recommendation.js') }}"></script>{% endblock %}

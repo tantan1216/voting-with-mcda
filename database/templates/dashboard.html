@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, vote_countdown %}
+{% block title %}Election Dashboard{% endblock %}
+{% block content %}
+<main class="page dashboard-page">
+  <section class="dash-hero glass rise">
+    <div class="dash-hero-copy">
+      <p class="eyebrow">PLMUN student elections</p>
+      <h1 class="dashboard-greeting">Hello, {{ first_name }}!</h1>
+      <p class="dash-lead">Welcome back. Review the candidates, compare their platforms, and cast one ballot for the positions you care about. Your vote is final once submitted.</p>
+      <div class="dash-tags">
+        {% if election.voting_period %}<span class="dash-tag">{{ election.voting_period }}</span>{% endif %}
+        <span class="dash-tag">{{ positions_count }} {{ 'position' if positions_count == 1 else 'positions' }}</span>
+        <span class="dash-tag">{{ total_candidates }} {{ 'candidate' if total_candidates == 1 else 'candidates' }}</span>
+      </div>
+      <div class="dash-hero-actions">
+        <a class="btn ghost" href="{{ url_for('candidates.candidates') }}">Browse candidates</a>
+        {% if can_view_results %}<a class="btn ghost" href="{{ url_for('results.results') }}">View results</a>{% endif %}
+      </div>
+    </div>
+
+    <aside class="dash-status {{ 'is-voted' if has_voted else '' }}" aria-label="Ballot status">
+      <div class="dash-status-flag">
+        <span class="badge {{ 'ok' if election.open else 'warn' }}"><span class="dot"></span> {{ election.status }}</span>
+      </div>
+      {% if election.closes_at and election.open and not has_voted %}
+        <div class="dash-countdown">{{ vote_countdown(election, compact=true) }}</div>
+      {% endif %}
+      <div class="dash-status-top">
+        <span class="dash-status-icon" aria-hidden="true">{{ '✓' if has_voted else '○' }}</span>
+        <div>
+          <p class="dash-status-label">Your ballot</p>
+          <p class="dash-status-value">{{ 'Vote recorded' if has_voted else 'Not yet cast' }}</p>
+        </div>
+      </div>
+      <p class="dash-status-note">
+        {% if has_voted %}
+          Thank you for taking part. Your selections are safely recorded and can be reviewed anytime.
+        {% elif is_open %}
+          Your ballot is final once submitted, so take your time before casting it.
+        {% else %}
+          Voting is closed for this election. Results are available when published.
+        {% endif %}
+      </p>
+      {% if has_voted %}
+        <div class="dash-status-meter">
+          <span class="meter" aria-hidden="true"><i style="width: {{ ballot_progress }}%"></i></span>
+          <span class="small muted">{{ selected_count }} of {{ positions_count }} positions selected</span>
+        </div>
+      {% endif %}
+      {% if has_voted %}
+        <a class="btn lime block" href="{{ url_for('vote.receipt') }}">View my receipt</a>
+      {% elif is_open %}
+        <a class="btn lime block" href="{{ url_for('vote.vote') }}">Cast my vote</a>
+      {% else %}
+        <span class="badge warn">Voting is closed</span>
+      {% endif %}
+    </aside>
+  </section>
+
+  <section class="dash-stats" aria-label="Election at a glance">
+    <article class="glass dash-stat rise">
+      <span class="dash-stat-icon" aria-hidden="true">▤</span>
+      <div class="dash-stat-body">
+        <span class="dash-stat-kicker">Positions</span>
+        <b>{{ positions_count }}</b>
+        <span class="dash-stat-note">On the ballot</span>
+      </div>
+    </article>
+    <article class="glass dash-stat rise">
+      <span class="dash-stat-icon" aria-hidden="true">◍</span>
+      <div class="dash-stat-body">
+        <span class="dash-stat-kicker">Candidates</span>
+        <b>{{ total_candidates }}</b>
+        <span class="dash-stat-note">Across all positions</span>
+      </div>
+    </article>
+    <article class="glass dash-stat rise">
+      <span class="dash-stat-icon" aria-hidden="true">{{ '✓' if has_voted else '○' }}</span>
+      <div class="dash-stat-body">
+        <span class="dash-stat-kicker">Ballot status</span>
+        <b>{{ 'Voted' if has_voted else 'Not yet' }}</b>
+        <span class="dash-stat-note">{{ 'Thank you for voting' if has_voted else 'Ready when you are' }}</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="glass dash-match rise">
+    <span class="dash-match-icon" aria-hidden="true">✦</span>
+    <div class="dash-match-copy">
+      <p class="eyebrow">Personalized recommendation</p>
+      <h2>{{ 'Your candidate match is ready' if has_preferences else 'Not sure who to vote for?' }}</h2>
+      <p class="muted">{{ 'Review your saved match and compare candidates before you vote.' if has_preferences else 'Answer a few questions about the issues that matter to you and see which candidates align best.' }}</p>
+    </div>
+    <a class="btn" href="{{ url_for('recommendations.results') if has_preferences else url_for('questionnaire.questionnaire') }}">{{ 'Review my match' if has_preferences else 'Find my candidate match' }}</a>
+  </section>
+
+  {% if ballot %}
+  <section class="glass glass-pad dash-ballot rise" aria-labelledby="ballot-title">
+    <div class="dash-section-head">
+      <div class="dash-section-title">
+        <span class="dash-section-icon" aria-hidden="true">✓</span>
+        <div>
+          <p class="eyebrow">Submitted ballot</p>
+          <h2 id="ballot-title">Your recorded ballot</h2>
+        </div>
+      </div>
+      <span class="badge ok">Vote recorded</span>
+    </div>
+    <p class="small muted">Submitted {{ ballot.submitted_at|readable_datetime }} · Voter reference {{ ballot.voter_key[:10]|upper }}</p>
+    <div class="dash-ballot-progress">
+      <span class="meter" aria-hidden="true"><i style="width: {{ ballot_progress }}%"></i></span>
+      <span class="small muted">{{ selected_count }} of {{ positions_count }} positions selected</span>
+    </div>
+    <div class="dash-ballot-grid">
+      {% for item in ballot.selections %}
+        <div class="dash-ballot-item">
+          <span class="dash-ballot-position">{{ item.position }}</span>
+          <strong>{{ item.candidate_name }}</strong>
+        </div>
+      {% else %}
+        <p class="muted">No positions selected.</p>
+      {% endfor %}
+    </div>
+    <p class="small muted">Positions you left blank were recorded as abstentions.</p>
+  </section>
+  {% endif %}
+
+  <div class="dash-candidates">
+    <div class="dash-section-head">
+      <div class="dash-section-title">
+        <span class="dash-section-icon" aria-hidden="true">◍</span>
+        <div>
+          <p class="eyebrow">Meet your choices</p>
+          <h2>Candidates by position</h2>
+        </div>
+      </div>
+      <a class="btn ghost small" href="{{ url_for('candidates.candidates') }}">View all candidates</a>
+    </div>
+
+    {% for group in groups %}
+    <section class="dash-position" aria-labelledby="position-{{ group.id }}">
+      <div class="dash-position-head">
+        <h3 id="position-{{ group.id }}">{{ group.name }}</h3>
+        <span class="badge na">{{ group.candidates|length }} {{ 'candidate' if group.candidates|length == 1 else 'candidates' }}</span>
+      </div>
+      {% if group.candidates %}
+      <div class="dash-candidate-grid">
+        {% for c in group.candidates %}
+        <a class="glass hover dash-candidate rise" href="{{ url_for('candidates.profile', candidate_id=c.id) }}">
+          {{ avatar(c, 68) }}
+          <div class="dash-candidate-body">
+            <h3>{{ c.name }}</h3>
+            {% if c.party %}<p class="dash-candidate-party">{{ c.party }}</p>{% endif %}
+            <p class="small muted">{{ c.education or 'Education not available' }}</p>
+          </div>
+          <span class="dash-candidate-arrow" aria-hidden="true">→</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="glass dash-empty">
+        <p class="muted">No candidates registered for this position yet.</p>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}
