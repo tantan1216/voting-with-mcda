@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Voting Receipt{% endblock %}
+{% block content %}
+<main class="page">
+  <section class="glass glass-pad rise">
+    <span class="badge ok"><span class="dot"></span> Ballot recorded</span>
+    <h1 style="margin-top:.6rem">Thank you for voting</h1>
+    <p class="muted">Your ballot was submitted on {{ ballot.submitted_at|readable_datetime }}.</p>
+    <p class="small">Voter reference: <strong>{{ ballot.voter_key[:10]|upper }}</strong>. Keep this reference if you need to confirm with the election committee that your ballot was recorded.</p>
+  </section>
+
+  <section class="glass glass-pad" style="margin-top:1.2rem">
+    <h2>Your selections</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Position</th><th>Candidate</th></tr></thead>
+      <tbody>
+        {% for item in ballot.selections %}
+          <tr><td>{{ item.position }}</td><td><strong>{{ item.candidate_name }}</strong></td></tr>
+        {% else %}
+          <tr><td colspan="2" class="muted">No positions were selected.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="small muted">Positions not shown here were recorded as abstentions. Ballots are final and cannot be changed.</p>
+  </section>
+
+  <div class="row" style="margin-top:1.2rem">
+    <a class="btn lime" href="{{ url_for('results.results') }}">View results</a>
+    <a class="btn ghost" href="{{ url_for('candidates.dashboard') }}">Back to dashboard</a>
+  </div>
+</main>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_dashboard.css') }}">
+{% endblock %}
+{% block content %}
+<main class="page admin-home">
+  <section class="admin-hero glass rise">
+    <div class="admin-hero-copy">
+      <span class="eyebrow">Administrator · Control center</span>
+      <h1>Election administration</h1>
+      <p class="admin-hero-lead">Manage the ballot, control when voting is open, and review live turnout and tallies from one place.</p>
+      <div class="admin-hero-actions">
+        <a class="btn lime" href="{{ url_for('admin.manage_candidates') }}">Manage candidates</a>
+        <a class="btn" href="{{ url_for('admin.results_dashboard') }}">Open results dashboard</a>
+        <a class="btn ghost" href="{{ url_for('admin.election') }}">Election settings</a>
+      </div>
+    </div>
+    <aside class="admin-status-panel" aria-label="Election status">
+      <div class="admin-status-head">
+        <span class="admin-status-kicker">Election status</span>
+        <span class="badge {{ 'ok' if is_open else 'warn' }}"><span class="dot"></span> {{ 'Voting open' if is_open else 'Voting closed' }}</span>
+      </div>
+      <p class="admin-status-title">{{ info.get('title', 'Election') }}</p>
+      <p class="admin-status-meta">{{ info.get('university', '') }}{% if info.get('voting_period') %} · {{ info.get('voting_period') }}{% endif %}</p>
+      <p class="admin-status-meta"><strong>Schedule college:</strong>
+        {% if active_schedule %}{{ active_schedule.college_code }} – {{ active_schedule.college_name }}{% else %}Not configured{% endif %}
+      </p>
+      <div class="admin-status-split">
+        <div><b>{{ stats.turnout_percent }}%</b><span>Turnout</span></div>
+        <div><b>{{ stats.ballots }}</b><span>Ballots in</span></div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="admin-metrics" aria-label="Election totals">
+    <article class="glass admin-metric">
+      <span class="admin-metric-label">Candidates</span>
+      <b>{{ stats.candidates }}</b>
+      <span class="admin-metric-note">Across {{ stats.positions }} position{{ '' if stats.positions == 1 else 's' }}</span>
+    </article>
+    <article class="glass admin-metric">
+      <span class="admin-metric-label">Positions</span>
+      <b>{{ stats.positions }}</b>
+      <span class="admin-metric-note">Seats on the ballot</span>
+    </article>
+    <article class="glass admin-metric">
+      <span class="admin-metric-label">Ballots submitted</span>
+      <b>{{ stats.ballots }}</b>
+      <span class="admin-metric-note">Unique ballots recorded</span>
+    </article>
+    <article class="glass admin-metric">
+      <span class="admin-metric-label">Votes recorded</span>
+      <b>{{ stats.votes }}</b>
+      <span class="admin-metric-note">Across every position</span>
+    </article>
+  </section>
+
+  <div class="admin-columns">
+    <section class="glass glass-pad admin-participation rise" aria-labelledby="participationHeading">
+      <div class="admin-section-head">
+        <div>
+          <span class="eyebrow">Live participation</span>
+          <h2 id="participationHeading">Voter turnout</h2>
+          <p class="muted small">Current participation totals from recorded ballots.</p>
+        </div>
+        <a class="btn small ghost" href="{{ url_for('admin.results_dashboard') }}">View details</a>
+      </div>
+      <div class="admin-participation-stats">
+        <div class="admin-participation-stat">
+          <b>{{ stats.registered_students }}</b>
+          <span>Registered students</span>
+        </div>
+        <div class="admin-participation-stat accent">
+          <b>{{ stats.turnout_percent }}%</b>
+          <span>Voter turnout</span>
+        </div>
+        <div class="admin-participation-stat">
+          <b>{{ stats.not_voted }}</b>
+          <span>Students not voted</span>
+        </div>
+      </div>
+      <div class="admin-turnout-track" role="img" aria-label="Voter turnout {{ stats.turnout_percent }} percent">
+        <i style="width: {{ stats.turnout_percent }}%"></i>
+      </div>
+      {% if stats.unregistered_ballots %}
+      <p class="admin-note"><strong>Demo note:</strong> {{ stats.unregistered_ballots }} ballot{{ '' if stats.unregistered_ballots == 1 else 's' }} came from demo sessions without a registered student account. Turnout uses the larger of registered students and ballots submitted.</p>
+      {% endif %}
+    </section>
+
+    <section class="glass glass-pad admin-quick rise" aria-labelledby="quickHeading">
+      <div class="admin-section-head">
+        <div>
+          <span class="eyebrow">Shortcuts</span>
+          <h2 id="quickHeading">Quick actions</h2>
+          <p class="muted small">Jump straight to the tools you need.</p>
+        </div>
+      </div>
+      <nav class="admin-action-list" aria-label="Administrator actions">
+        <a href="{{ url_for('admin.manage_candidates') }}">
+          <span class="admin-action-icon" aria-hidden="true">+</span>
+          <span><strong>Manage candidates</strong><small>Add, edit, or remove ballot entries.</small></span>
+          <span class="admin-action-arrow" aria-hidden="true">→</span>
+        </a>
+        <a href="{{ url_for('admin.election') }}">
+          <span class="admin-action-icon" aria-hidden="true">⚙</span>
+          <span><strong>Election settings</strong><small>{{ 'Close voting or update the schedule.' if is_open else 'Open voting or update the schedule.' }}</small></span>
+          <span class="admin-action-arrow" aria-hidden="true">→</span>
+        </a>
+        <a href="{{ url_for('admin.results_dashboard') }}">
+          <span class="admin-action-icon" aria-hidden="true">▥</span>
+          <span><strong>Results dashboard</strong><small>Filter tallies and inspect the live chart.</small></span>
+          <span class="admin-action-arrow" aria-hidden="true">→</span>
+        </a>
+      </nav>
+    </section>
+  </div>
+
+  <section class="admin-secondary" aria-label="Ballot content totals">
+    <article class="glass admin-secondary-stat">
+      <span>Qualification criteria</span>
+      <b>{{ stats.criteria }}</b>
+    </article>
+    <article class="glass admin-secondary-stat">
+      <span>Evidence evaluations</span>
+      <b>{{ stats.evaluations }}</b>
+    </article>
+    <article class="glass admin-secondary-stat">
+      <span>Policy platforms</span>
+      <b>{{ stats.platforms }}</b>
+    </article>
+  </section>
+
+  <section class="glass glass-pad admin-briefing rise" aria-labelledby="briefingHeading">
+    <div class="admin-section-head">
+      <div>
+        <span class="eyebrow">Election briefing</span>
+        <h2 id="briefingHeading">{{ info.get('title', 'Election') }}</h2>
+        <p class="muted small">{{ info.get('university', '') }}{% if info.get('voting_period') %} · {{ info.get('voting_period') }}{% endif %}</p>
+      </div>
+      <span class="badge {{ 'ok' if is_open else 'warn' }}"><span class="dot"></span> {{ 'Voting open' if is_open else 'Voting closed' }}</span>
+    </div>
+    <p class="admin-briefing-note">Ballots are anonymous: each ballot is linked to a one-way voter key, not to a student number or name. Results are tallied from recorded ballots only.</p>
+    <div class="row">
+      <a class="btn small ghost" href="{{ url_for('admin.election') }}">{{ 'Close voting' if is_open else 'Open voting' }}</a>
+      <a class="btn small ghost" href="{{ url_for('admin.manage_candidates') }}">Add or edit candidates</a>
+    </div>
+  </section>
+</main>
+{% endblock %}

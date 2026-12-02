@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <circle cx="60" cy="60" r="56" fill="#063D20" stroke="#A9E900" stroke-width="4"/>
+  <circle cx="60" cy="60" r="44" fill="none" stroke="#FFE500" stroke-width="2" stroke-dasharray="3 4"/>
+  <polygon points="60,26 92,42 60,58 28,42" fill="#FFE500"/>
+  <path d="M40 52 v16 q20 14 40 0 v-16 l-20 10 z" fill="#A9E900"/>
+  <rect x="88" y="42" width="3" height="22" fill="#FFE500"/><circle cx="89.5" cy="68" r="4" fill="#FFE500"/>
+  <text x="60" y="94" text-anchor="middle" font-family="Poppins,Arial,sans-serif" font-weight="700" font-size="14" fill="#fff">DEMO U</text>
+</svg>

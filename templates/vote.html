@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% from "_macros.html" import portrait, vote_countdown %}
+{% block title %}Cast Your Vote{% endblock %}
+{% block content %}
+<main class="page">
+  <section class="glass glass-pad rise">
+    <div class="ballot-intro-head">
+      <div>
+        <span class="rec-position">Official-style ballot</span>
+        <h1 style="margin-top:.6rem">Cast your vote</h1>
+      </div>
+      {% if election.closes_at %}
+        {{ vote_countdown(election, compact=true) }}
+      {% endif %}
+    </div>
+    <p class="muted">Choose one candidate per position, or leave a position blank to abstain. You can submit your ballot only once.</p>
+    <div class="alert info">Your ballot is final after submission. Take a moment to review your choices.</div>
+  </section>
+
+  <form method="post" action="{{ url_for('vote.vote') }}" class="ballot" style="margin-top:1.2rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    {% for group in groups %}
+    <section class="glass glass-pad ballot-position rise" data-position="{{ group.name }}">
+      <div class="ballot-position-head">
+        <div>
+          <h2>{{ group.name }}</h2>
+          <p class="muted small" style="margin:0">Choose one candidate, or abstain from this position.</p>
+        </div>
+        <span class="badge na">{{ group.candidates|length }} candidate{{ '' if group.candidates|length == 1 else 's' }}</span>
+      </div>
+
+      {% if group.candidates %}
+      <div class="ballot-grid">
+        {% for c in group.candidates %}
+        <label class="option ballot-card" data-candidate="{{ c.name }}">
+          <input type="radio" name="position_{{ group.id }}" value="{{ c.id }}"
+                 {{ 'checked' if selected.get(group.name) == c.id }}>
+          <div class="ballot-selected-label">Selected</div>
+          <div class="ballot-photo">{{ portrait(c) }}</div>
+          <div class="ballot-meta">
+            <strong>{{ c.name }}</strong>
+            <small class="muted">{{ c.education or 'Education not available' }}</small>
+            <a class="small option-link" href="{{ url_for('candidates.profile', candidate_id=c.id) }}">View profile →</a>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      <label class="option abstain ballot-abstain">
+        <input type="radio" name="position_{{ group.id }}" value=""
+               {{ 'checked' if not selected.get(group.name) }}>
+        <span><strong>Abstain</strong><small class="muted">Leave this position blank</small></span>
+      </label>
+      {% else %}
+        <p class="muted">No candidates registered for this position.</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+
+    <div class="glass glass-pad ballot-actions rise">
+      <div>
+        <strong>Ready to submit your ballot?</strong>
+        <p class="muted small" style="margin:.15rem 0 0">Blank positions count as abstentions. Your ballot cannot be changed after submission.</p>
+      </div>
+      <div class="row">
+        <button class="btn lime" type="submit">Submit my ballot</button>
+        <a class="btn ghost" href="{{ url_for('candidates.dashboard') }}">Cancel</a>
+      </div>
+    </div>
+  </form>
+
+  <dialog id="ballotReview" class="review-dialog" aria-labelledby="ballotReviewTitle">
+    <div class="review-dialog-inner">
+      <span class="rec-position">Review your ballot</span>
+      <h2 id="ballotReviewTitle" style="margin-top:.6rem">Check your selections</h2>
+      <p class="muted small" style="margin-bottom:0">Make sure each position shows the candidate you intended to vote for.</p>
+      <ul class="review-list" id="ballotReviewList"></ul>
+      <div class="review-actions">
+        <button type="button" class="btn ghost" id="backToBallot">Go back and edit</button>
+        <button type="button" class="btn lime" id="confirmBallot">Confirm and submit</button>
+      </div>
+    </div>
+  </dialog>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.querySelector("form.ballot");
+  var dialog = document.getElementById("ballotReview");
+  var list = document.getElementById("ballotReviewList");
+  var confirmButton = document.getElementById("confirmBallot");
+  var backButton = document.getElementById("backToBallot");
+  if (!form || !dialog || !list || !confirmButton || !backButton) return;
+
+  var confirmed = false;
+
+  function renderSummary() {
+    list.textContent = "";
+    form.querySelectorAll(".ballot-position").forEach(function (section) {
+      var checked = section.querySelector('input[type="radio"]:checked');
+      var card = checked && checked.closest(".ballot-card");
+      var item = document.createElement("li");
+      var position = document.createElement("span");
+      var choice = document.createElement("strong");
+      position.className = "review-position";
+      position.textContent = section.getAttribute("data-position") || "Position";
+      choice.className = "review-choice";
+      choice.textContent = card
+        ? card.getAttribute("data-candidate")
+        : "Abstain";
+      item.appendChild(position);
+      item.appendChild(choice);
+      list.appendChild(item);
+    });
+  }
+
+  form.addEventListener("submit", function (event) {
+    if (confirmed) return;
+    event.preventDefault();
+    renderSummary();
+    if (typeof dialog.showModal === "function") {
+      dialog.showModal();
+    } else if (window.confirm("Submit your ballot? Your choices cannot be changed after submission.")) {
+      confirmed = true;
+      form.submit();
+    }
+  });
+
+  confirmButton.addEventListener("click", function () {
+    confirmed = true;
+    dialog.close();
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  });
+
+  backButton.addEventListener("click", function () {
+    dialog.close();
+  });
+
+  dialog.addEventListener("click", function (event) {
+    if (event.target === dialog) dialog.close();
+  });
+})();
+</script>
+{% endblock %}

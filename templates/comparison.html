@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pct %}
+{% block title %}Compare Candidates{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/questionnaire.css') }}">{% endblock %}
+{% block content %}
+<main class="page">
+  <p class="small"><a href="{{ url_for('recommendations.results') }}">← Back to my matches</a></p>
+
+  <section class="hero glass rise">
+    <div>
+      <span class="badge">Decision support — not election results</span>
+      <h1 style="margin-top:.6rem">Compare candidates</h1>
+      <p class="muted" style="margin:0">Side-by-side match details for the candidates you selected. Missing evidence
+        is shown as “Not scored” rather than as zero.</p>
+    </div>
+    <div class="row">
+      <a class="btn ghost" href="{{ url_for('recommendations.results') }}">Choose different candidates</a>
+      <a class="btn ghost" href="{{ url_for('questionnaire.questionnaire') }}">Change my priorities</a>
+    </div>
+  </section>
+
+  {% if candidates %}
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <div class="table-wrap"><table class="compare-table">
+      <thead>
+        <tr>
+          <th class="topic-col">Topic</th>
+          {% for candidate in candidates %}
+          <th>
+            <a href="{{ url_for('recommendations.breakdown', candidate_id=candidate.candidate_id) }}">{{ candidate.name }}</a>
+            <div class="small muted">{{ candidate.position }}</div>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="topic-col"><strong>Overall compatibility</strong></td>
+          {% for candidate in candidates %}
+          <td>
+            {% if candidate.compatibility is none %}
+              <span class="badge warn">Insufficient evidence</span>
+            {% else %}
+              <strong class="{{ 'score-good' if candidate.compatibility >= 70 else ('score-low' if candidate.compatibility < 50 else 'score-mid') }}">{{ pct(candidate.compatibility) }}</strong>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+
+        {% for topic in topics %}
+        <tr>
+          <td class="topic-col">
+            {{ topic.name }}
+            <div class="small muted">{{ 'Policy topic' if topic.type == 'policy' else 'Qualification' }}</div>
+          </td>
+          {% for candidate in candidates %}
+          {% set item = topic_values[candidate.candidate_id].get(topic.name) %}
+          <td>
+            {% if item %}
+              <span class="{{ 'score-good' if item.match >= 70 else ('score-low' if item.match < 50 else 'score-mid') }}">{{ pct(item.match) }}</span>
+              <div class="small muted">importance {{ item.weight }}/10</div>
+            {% else %}
+              <span class="muted">Not scored</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="disclaimer-box">
+    <strong>Remember:</strong> these percentages describe how closely each candidate's recorded evidence matches your
+    priorities. They are not vote shares, forecasts, or voting advice. See the
+    <a href="{{ url_for('results.results') }}">election results page</a> for the official tally.
+  </div>
+  {% else %}
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <p class="muted">No candidates were selected for comparison. Go back to
+      <a href="{{ url_for('recommendations.results') }}">your matches</a> and tick at least two candidates.</p>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

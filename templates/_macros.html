@@ -1,0 +1,58 @@
+{% macro portrait(cand) %}
+  {% if cand.image %}
+    <img class="cand-portrait" src="{{ url_for('static', filename='images/candidates/' ~ cand.image) }}" alt="Photo of {{ cand.name }}" width="260" height="380">
+  {% else %}
+    <div class="cand-portrait cand-portrait-ph" role="img" aria-label="No photo for {{ cand.name }}">{{ cand.name.split()[0][0] }}{{ cand.name.split()[-1][0] }}</div>
+  {% endif %}
+{% endmacro %}
+
+{% macro avatar(cand, size=64) %}
+  {% if cand.image %}
+    <img class="avatar" src="{{ url_for('static', filename='images/candidates/' ~ cand.image) }}" alt="Photo of {{ cand.name }}" width="{{ size }}" height="{{ size }}" style="width:{{ size }}px;height:{{ size }}px">
+  {% else %}
+    <div class="avatar-ph" style="width:{{ size }}px;height:{{ size }}px;font-size:{{ (size * 0.38)|int }}px" role="img" aria-label="No photo for {{ cand.name }}">{{ cand.name.split()[0][0] }}{{ cand.name.split()[-1][0] }}</div>
+  {% endif %}
+{% endmacro %}
+
+{% macro pct(value, digits=0) -%}
+  {%- if value is none -%}
+    Not Available
+  {%- else -%}
+    {{ ("%." ~ (digits|int) ~ "f")|format(value|float) }}%
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro source(text) -%}
+  {%- if text -%}
+    {%- if text.startswith('http://') or text.startswith('https://') -%}
+      <a href="{{ text }}" target="_blank" rel="noopener noreferrer">{{ text }}</a>
+    {%- else -%}
+      {{ text }}
+    {%- endif -%}
+  {%- else -%}
+    <span class="muted">Not Available</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro vote_countdown(election, compact=false) -%}
+  {%- if election.closes_at -%}
+  <div class="schedule-chip{{ ' compact' if compact }}{{ ' ' ~ election.closes_state if election.closes_state }}"
+       data-countdown data-closes="{{ election.closes_at }}"
+       role="group" aria-label="Time remaining until voting closes">
+    <span class="schedule-clock" aria-hidden="true">◷</span>
+    <div class="schedule-body">
+      <span class="schedule-label">Time remaining</span>
+      <span class="schedule-countdown" data-countdown-text role="timer">{{ election.closes_remaining }}</span>
+      <span class="schedule-time">{{ election.closes_display }}</span>
+    </div>
+  </div>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro status_badge(verified) -%}
+  {%- if verified -%}
+    <span class="badge ok">Verified</span>
+  {%- else -%}
+    <span class="badge warn">Unverified</span>
+  {%- endif -%}
+{%- endmacro %}

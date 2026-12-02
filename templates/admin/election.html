@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+{% block title %}Election Settings{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_election.css') }}">
+{% endblock %}
+{% block content %}
+<main class="page election-settings">
+  <div class="page-head rise">
+    <div>
+      <span class="eyebrow">Administrator · Election setup</span>
+      <h1>Election settings</h1>
+      <p class="muted">Control the ballot, the voting window, and the election details students see.</p>
+    </div>
+    <div class="row">
+      <a class="btn ghost" href="{{ url_for('admin.dashboard') }}">← Admin home</a>
+      <a class="btn ghost" href="{{ url_for('admin.results_dashboard') }}">Results dashboard</a>
+    </div>
+  </div>
+
+  <section class="glass election-status rise status-panel {{ 'is-open' if is_open else 'is-closed' }}" aria-labelledby="statusHeading">
+    <div class="status-hero">
+      <span class="status-hero-icon" aria-hidden="true">{{ '✓' if is_open else 'Ⅱ' }}</span>
+      <div class="status-hero-copy">
+        <span class="election-status-kicker" id="statusHeading">Voting status</span>
+        <div class="election-status-line">
+          <strong>{{ 'Voting is open' if is_open else 'Voting is closed' }}</strong>
+          <span class="status-state-pill {{ 'is-open' if is_open else 'is-closed' }}">
+            <span class="status-state-dot" aria-hidden="true"></span>
+            {{ 'Open' if is_open else 'Closed' }}
+          </span>
+        </div>
+        <p class="muted small">{{ 'Students can submit ballots now.' if is_open else 'New ballots are paused. Final tallies are available to students.' }}</p>
+      </div>
+    </div>
+
+    <div class="status-details">
+      <div class="status-detail">
+        <span class="status-detail-label">Assigned college</span>
+        <strong>{% if active_schedule %}{{ active_schedule.college_code }} – {{ active_schedule.college_name }}{% else %}Not configured{% endif %}</strong>
+      </div>
+      <div class="status-detail status-auto-close">
+        <span class="status-detail-label">Auto-close</span>
+        <div class="schedule-chip compact is-{{ schedule_state }}" id="scheduleChip"
+             {% if closes_iso %}data-countdown data-closes="{{ closes_iso }}"{% endif %}>
+          <span class="schedule-clock" aria-hidden="true">◷</span>
+          <div class="schedule-body">
+            {% if closes_iso %}
+              <span class="schedule-countdown" data-countdown-text role="timer">{{ closes_remaining }}</span>
+              <span class="schedule-time">{{ closes_display }}</span>
+            {% else %}
+              <span class="schedule-time">No schedule set</span>
+              <span class="schedule-countdown">Closes manually</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-metrics">
+      <div><b>{{ ballots }}</b><span>Ballots submitted</span></div>
+      <div><b>{{ votes }}</b><span>Votes recorded</span></div>
+    </div>
+
+    <div class="status-actions">
+      {% if is_open %}
+        <button class="btn danger" type="button" id="closeVotingBtn">Close voting</button>
+      {% else %}
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="status">
+          <input type="hidden" name="voting_status" value="open">
+          <button class="btn lime" type="submit">Open voting</button>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if is_open %}
+  <dialog id="closeVotingDialog" class="confirm-dialog" aria-labelledby="closeVotingTitle">
+    <form method="post" class="confirm-dialog-inner">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="status">
+      <input type="hidden" name="voting_status" value="closed">
+      <span class="rec-position">Confirm action</span>
+      <h2 id="closeVotingTitle" style="margin-top:.5rem">Close voting?</h2>
+      <p class="muted small">This pauses all new ballots and publishes the final tallies to students. Enter your administrator password to confirm.</p>
+      <div class="field">
+        <label for="closeVotingPassword">Administrator password</label>
+        <input id="closeVotingPassword" name="password" type="password" autocomplete="current-password" autofocus required>
+      </div>
+      <div class="confirm-dialog-actions">
+        <button class="btn ghost" type="button" id="cancelCloseVoting">Cancel</button>
+        <button class="btn danger" type="submit">Close voting</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <div class="election-layout">
+    <div class="election-main">
+      <form class="glass glass-pad rise election-card" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="info">
+        <div class="election-card-head">
+          <span class="election-card-icon" aria-hidden="true">✎</span>
+          <div>
+            <h2>Election details</h2>
+            <p class="muted small">These details appear across the voting system.</p>
+          </div>
+        </div>
+        <div class="election-form-grid">
+          <div class="field">
+            <label for="title">Election title</label>
+            <input id="title" name="title" type="text" maxlength="200" value="{{ info.get('title','') }}">
+          </div>
+          <div class="field">
+            <label for="university">University name</label>
+            <input id="university" name="university" type="text" maxlength="200" value="{{ info.get('university','') }}">
+          </div>
+          <div class="field full">
+            <label for="college_code">College / Department</label>
+            <select id="college_code" name="college_code" required>
+              {% for college in colleges %}
+                <option value="{{ college.code }}"
+                        {% if active_schedule and active_schedule.college_code == college.code %}selected{% endif %}>{{ college.code }} – {{ college.name }}</option>
+              {% endfor %}
+            </select>
+            <p class="field-hint">Only verified students whose institutional email identifies a course under this college can log in to the active schedule.</p>
+          </div>
+          <div class="field full">
+            <label for="voting_period">Voting period</label>
+            <input id="voting_period" name="voting_period" type="text" maxlength="200" value="{{ info.get('voting_period','') }}">
+            <p class="field-hint">For example, “March 10–14, 2026 · 8:00 AM to 5:00 PM”.</p>
+          </div>
+          <div class="field full">
+            <div class="field-head">
+              <label for="voting_closes_at">Voting closes at <span class="muted">(optional)</span></label>
+              <button class="field-clear" type="button" id="clearCloseAt"
+                      {% if not info.get('voting_closes_at') %}hidden{% endif %}>Clear</button>
+            </div>
+            <div class="datetime-control">
+              <span class="datetime-icon" aria-hidden="true">◷</span>
+              <input id="voting_closes_at" name="voting_closes_at" type="datetime-local"
+                     value="{{ info.get('voting_closes_at','') }}">
+            </div>
+            <p class="field-hint">Voting closes automatically once this date and time has passed. Leave blank to close manually only.</p>
+          </div>
+        </div>
+        <div class="election-card-actions">
+          <button class="btn lime" type="submit">Save details</button>
+        </div>
+      </form>
+
+      <section class="glass glass-pad rise election-card schedule-card" aria-labelledby="schedulesHeading">
+        <div class="election-card-head schedule-card-head">
+          <span class="election-card-icon" aria-hidden="true">▦</span>
+          <div>
+            <h2 id="schedulesHeading">Schedules and college access</h2>
+            <p class="muted small">Each schedule stores the college whose students may log in.</p>
+          </div>
+          <span class="badge">{{ schedules|length }} schedule{{ '' if schedules|length == 1 else 's' }}</span>
+        </div>
+
+        <div class="schedule-summary">
+          <div class="schedule-summary-item">
+            <span class="schedule-summary-label">Active schedule</span>
+            <strong>{{ active_schedule.name if active_schedule else 'Not configured' }}</strong>
+            <span class="muted small">
+              {% if active_schedule %}{{ active_schedule.college_code }} – {{ active_schedule.college_name }}{% else %}Choose a schedule below{% endif %}
+            </span>
+          </div>
+          <div class="schedule-summary-item">
+            <span class="schedule-summary-label">Login access</span>
+            <strong>{{ active_schedule.college_code ~ ' students only' if active_schedule else 'No restriction' }}</strong>
+            <span class="muted small">Derived from the institutional email</span>
+          </div>
+        </div>
+
+        <div class="schedule-list">
+          {% for item in schedules %}
+            {% set is_active = active_schedule and item.id == active_schedule.id %}
+            <article class="schedule-row {{ 'is-active' if is_active }}">
+              <div class="schedule-row-top">
+                <span class="schedule-icon" aria-hidden="true">{{ '◉' if is_active else '○' }}</span>
+                <div class="schedule-row-main">
+                  <div class="schedule-title-line">
+                    <strong>{{ item.name }}</strong>
+                    {% if is_active %}<span class="schedule-pill active">Active</span>{% endif %}
+                  </div>
+                  <span class="muted small">{{ item.college_code }} – {{ item.college_name }}</span>
+                </div>
+              </div>
+              <div class="schedule-row-actions">
+                {% if is_active %}
+                  <span class="schedule-locked" title="Make another schedule active first">Active · locked</span>
+                {% else %}
+                  <button type="button" class="btn small schedule-activate"
+                          data-schedule-id="{{ item.id }}"
+                          data-schedule-name="{{ item.name }}">
+                    Make active
+                  </button>
+                  <button type="button" class="btn small danger schedule-delete"
+                          data-schedule-id="{{ item.id }}"
+                          data-schedule-name="{{ item.name }}">
+                    Delete
+                  </button>
+                {% endif %}
+              </div>
+            </article>
+          {% else %}
+            <div class="schedule-empty">
+              <strong>No schedules yet.</strong>
+              <span class="muted small">Add your first schedule using the form below.</span>
+            </div>
+          {% endfor %}
+        </div>
+
+        <form method="post" class="schedule-create-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="schedule_create">
+          <div class="schedule-create-head">
+            <h3>Add a schedule</h3>
+            <p class="muted small">New schedules start inactive. Use “Make active” to apply one.</p>
+          </div>
+          <div class="schedule-create-fields">
+            <div class="field">
+              <label for="schedule_name">Schedule name</label>
+              <input id="schedule_name" name="schedule_name" type="text" maxlength="120" placeholder="e.g. CITCS morning schedule">
+            </div>
+            <div class="field">
+              <label for="new_college_code">College / Department</label>
+              <select id="new_college_code" name="college_code">
+                {% for college in colleges %}
+                  <option value="{{ college.code }}">{{ college.code }} – {{ college.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="btn lime" type="submit">Create schedule</button>
+          </div>
+        </form>
+      </section>
+
+      <dialog id="deleteScheduleDialog" class="confirm-dialog" aria-labelledby="deleteScheduleTitle" aria-describedby="deleteScheduleMessage">
+        <div class="confirm-dialog-inner">
+          <h2 id="deleteScheduleTitle" style="margin-bottom:.4rem">Delete schedule?</h2>
+          <p class="muted small" id="deleteScheduleMessage" style="margin-bottom:0">
+            <strong id="deleteScheduleName">This schedule</strong> will be permanently removed.
+            Ballots and election details are not affected.
+          </p>
+          <form method="post" id="deleteScheduleForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="schedule_delete">
+            <input type="hidden" name="schedule_id" id="deleteScheduleId" value="">
+            <div class="confirm-dialog-actions">
+              <button type="button" class="btn ghost" id="cancelDeleteSchedule">Cancel</button>
+              <button type="submit" class="btn danger">Delete schedule</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <dialog id="activateScheduleDialog" class="confirm-dialog" aria-labelledby="activateScheduleTitle" aria-describedby="activateScheduleMessage">
+        <div class="confirm-dialog-inner">
+          <h2 id="activateScheduleTitle" style="margin-bottom:.4rem">Make this schedule active?</h2>
+          <p class="muted small" id="activateScheduleMessage" style="margin-bottom:0">
+            <strong id="activateScheduleName">This schedule</strong> will become the active schedule.
+            Only students from its assigned college will be able to vote until you choose another.
+          </p>
+          <form method="post" id="activateScheduleForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="schedule_activate">
+            <input type="hidden" name="schedule_id" id="activateScheduleId" value="">
+            <div class="confirm-dialog-actions">
+              <button type="button" class="btn ghost" id="cancelActivateSchedule">Cancel</button>
+              <button type="submit" class="btn lime">Make active</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <form class="glass glass-pad rise election-card" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="position">
+        <div class="election-card-head">
+          <span class="election-card-icon" aria-hidden="true">▤</span>
+          <div>
+            <h2>Election positions</h2>
+            <p class="muted small">Positions define the seats on the ballot.</p>
+          </div>
+          <span class="badge">{{ positions|length }} position{{ '' if positions|length == 1 else 's' }}</span>
+        </div>
+        <div class="position-list" aria-label="Current election positions">
+          {% for p in positions %}
+            <span class="position-chip">{{ p }}</span>
+          {% else %}
+            <p class="muted small">No positions yet. Add the first one below.</p>
+          {% endfor %}
+        </div>
+        <div class="election-inline-form">
+          <div class="field">
+            <label for="position_name">Add a position</label>
+            <input id="position_name" name="position_name" type="text" maxlength="80" placeholder="e.g. Secretary">
+          </div>
+          <button class="btn lime" type="submit">Add position</button>
+        </div>
+      </form>
+    </div>
+
+    <aside class="election-aside">
+      <section class="glass glass-pad rise election-card election-guidance" aria-labelledby="windowHeading">
+        <div class="election-card-head">
+          <span class="election-card-icon" aria-hidden="true">◷</span>
+          <div>
+            <h2 id="windowHeading">Voting window</h2>
+            <p class="muted small">What changes when voting opens or closes.</p>
+          </div>
+        </div>
+        <ul class="election-checklist">
+          <li>Open voting lets verified students submit one ballot each.</li>
+          <li>Closing voting publishes final tallies to all students.</li>
+          <li>Administrators can review results at any time.</li>
+        </ul>
+        <a class="btn small ghost block" href="{{ url_for('admin.results_dashboard') }}">Open results dashboard</a>
+      </section>
+
+      <form class="glass glass-pad rise election-card election-danger" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="reset_votes">
+        <div class="election-card-head">
+          <span class="election-card-icon danger" aria-hidden="true">!</span>
+          <div>
+            <h2>Reset all ballots</h2>
+            <p class="muted small">This action cannot be undone.</p>
+          </div>
+        </div>
+        <p class="small muted">This permanently deletes every submitted ballot and vote. Election details and candidates are kept. Use this only for testing or to start a fresh election.</p>
+        <div class="field">
+          <label for="confirm">Type RESET to confirm</label>
+          <input id="confirm" name="confirm" type="text" autocomplete="off" placeholder="RESET">
+        </div>
+        <button class="btn danger block" type="submit">Clear all ballots</button>
+      </form>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('voting_closes_at');
+    var clearBtn = document.getElementById('clearCloseAt');
+    if (input && clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        input.value = '';
+        clearBtn.hidden = true;
+        input.focus();
+      });
+      input.addEventListener('input', function () {
+        clearBtn.hidden = !input.value;
+      });
+    }
+
+    var dialog = document.getElementById('closeVotingDialog');
+    var openBtn = document.getElementById('closeVotingBtn');
+    var cancelBtn = document.getElementById('cancelCloseVoting');
+    var password = document.getElementById('closeVotingPassword');
+    if (dialog && openBtn) {
+      openBtn.addEventListener('click', function () {
+        if (password) password.value = '';
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+        if (password) password.focus();
+      });
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', function () {
+          if (typeof dialog.close === 'function') dialog.close();
+          else dialog.removeAttribute('open');
+        });
+      }
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog && typeof dialog.close === 'function') dialog.close();
+      });
+    }
+  })();
+
+  (function () {
+    "use strict";
+
+    function wireScheduleDialog(options) {
+      var dialog = document.getElementById(options.dialogId);
+      if (!dialog) return;
+      var idInput = document.getElementById(options.idField);
+      var nameNode = document.getElementById(options.nameField);
+      var cancelBtn = document.getElementById(options.cancelId);
+
+      function closeDialog() {
+        if (typeof dialog.close === 'function') dialog.close();
+        else dialog.removeAttribute('open');
+      }
+
+      Array.prototype.forEach.call(
+        document.querySelectorAll(options.triggerClass),
+        function (button) {
+          button.addEventListener('click', function () {
+            if (idInput) idInput.value = button.getAttribute('data-schedule-id') || '';
+            if (nameNode) {
+              nameNode.textContent = button.getAttribute('data-schedule-name') || 'This schedule';
+            }
+            if (typeof dialog.showModal === 'function') dialog.showModal();
+            else dialog.setAttribute('open', '');
+          });
+        }
+      );
+
+      if (cancelBtn) cancelBtn.addEventListener('click', closeDialog);
+      dialog.addEventListener('click', function (event) {
+        if (event.target === dialog) closeDialog();
+      });
+    }
+
+    wireScheduleDialog({
+      dialogId: 'deleteScheduleDialog',
+      idField: 'deleteScheduleId',
+      nameField: 'deleteScheduleName',
+      cancelId: 'cancelDeleteSchedule',
+      triggerClass: '.schedule-delete'
+    });
+
+    wireScheduleDialog({
+      dialogId: 'activateScheduleDialog',
+      idField: 'activateScheduleId',
+      nameField: 'activateScheduleName',
+      cancelId: 'cancelActivateSchedule',
+      triggerClass: '.schedule-activate'
+    });
+  })();
+</script>
+{% endblock %}

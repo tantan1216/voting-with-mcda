@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Candidate Match Questionnaire{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/questionnaire.css') }}">{% endblock %}
+{% block content %}
+<main class="page">
+  <section class="hero glass rise">
+    <div>
+      <span class="badge decision-badge"><span class="dot"></span> Optional decision support</span>
+      <h1 style="margin-top:.6rem">What matters to you?</h1>
+      <p style="max-width:70ch">Choose the qualifications and policy topics you care about. The match score is a
+        transparent guide based only on the evidence recorded for each candidate. It is <strong>not a vote</strong>
+        and does not change the election result.</p>
+      <p class="small muted" style="margin:0">Your answers are saved in this login session only. You can change them at any time.</p>
+    </div>
+    <div class="row">
+      {% if saved %}<a class="btn lime" href="{{ url_for('recommendations.results') }}">View my matches</a>{% endif %}
+    </div>
+  </section>
+
+  {% if saved %}
+  <div class="glass glass-pad rise" style="margin-top:1rem">
+    <strong>You already answered this questionnaire.</strong> Saving again replaces your previous answers.
+  </div>
+  {% endif %}
+
+  <form id="questionnaireForm" class="glass glass-pad rise" method="post"
+        action="{{ url_for('recommendations.calculate') }}" style="margin-top:1rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row between">
+      <div>
+        <h2 style="margin-bottom:.2rem">1. Qualification priorities</h2>
+        <p class="muted small" style="margin:0">Move each slider from 1 (not important) to 10 (essential).</p>
+      </div>
+    </div>
+
+    <div class="criteria-list" style="margin-top:1rem">
+      {% for c in criteria %}
+      {% set saved_weight = saved.get('criteria_weights', {}).get(c.name, 5) %}
+      <div class="weight-row" data-criterion="{{ c.name }}">
+        <div class="weight-head">
+          <div><strong>{{ c.name }}</strong><div class="small muted">{{ c.description }}</div></div>
+          <output class="weight-value">{{ saved_weight }}</output>
+        </div>
+        <input class="weight-slider" type="range" min="1" max="10" step="1"
+               name="criteria_weight__{{ c.name }}" value="{{ saved_weight }}"
+               aria-label="Importance of {{ c.name }}">
+        <div class="rubric">{{ c.rubric }}</div>
+      </div>
+      {% else %}
+      <p class="muted">No qualification criteria have been configured yet.</p>
+      {% endfor %}
+    </div>
+
+    <h2 style="margin-top:1.6rem">2. Policy topics</h2>
+    <p class="muted small">Pick the emphasis you prefer (1 = strongly disagree, 5 = strongly agree). Leave a topic
+      on “No preference” to exclude it from your match.</p>
+
+    <div class="policy-list">
+      {% for p in policy_categories %}
+      {% set saved_policy = saved.get('policies', {}).get(p.name, {}) %}
+      <div class="policy-row" data-policy="{{ p.name }}">
+        <div class="policy-copy">
+          <strong>{{ p.name }}</strong>
+          <div class="small muted">{{ p.description }}</div>
+        </div>
+        <div class="policy-controls">
+          <label class="sr-only" for="pref-{{ p.id }}">Preferred emphasis for {{ p.name }}</label>
+          <select id="pref-{{ p.id }}" name="policy_preference__{{ p.name }}" data-policy-preference>
+            <option value="">No preference</option>
+            {% for value in range(1, 6) %}
+            <option value="{{ value }}" {{ 'selected' if saved_policy.get('preference') == value }}>{{ value }} — {{ ['Strongly disagree','Disagree','Neutral','Agree','Strongly agree'][value - 1] }}</option>
+            {% endfor %}
+          </select>
+          <div class="policy-weight">
+            <label for="weight-{{ p.id }}">Importance <output>{{ saved_policy.get('weight', 5) }}</output></label>
+            <input id="weight-{{ p.id }}" type="range" min="1" max="10" step="1"
+                   name="policy_weight__{{ p.name }}" value="{{ saved_policy.get('weight', 5) }}"
+                   data-policy-weight aria-label="Importance of {{ p.name }}">
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="muted">No policy topics have been configured yet.</p>
+      {% endfor %}
+    </div>
+
+    <div class="glass glass-pad" style="margin-top:1.4rem">
+      <label class="checkbox">
+        <input type="checkbox" name="include_unverified" value="1" {{ 'checked' if saved.get('include_unverified') }}>
+        <span><strong>Also use unverified evidence.</strong><br>
+          <span class="small muted">Unverified entries are left out by default. Including them may lower the
+          reliability of the score; the breakdown will still label them.</span></span>
+      </label>
+    </div>
+
+    <div id="questionnaireError" class="alert error" role="alert" hidden></div>
+
+    <div class="row" style="margin-top:1.4rem">
+      <button class="btn lime" type="submit" id="calculateButton">Calculate my matches</button>
+      {% if saved %}
+      <button class="btn ghost" type="submit" form="clearRecommendations">Clear saved answers</button>
+      {% endif %}
+      <a class="btn ghost" href="{{ url_for('candidates.dashboard') }}">Cancel</a>
+    </div>
+  </form>
+
+  {% if saved %}
+  <form id="clearRecommendations" method="post" action="{{ url_for('recommendations.clear') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  </form>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/questionnaire.js') }}"></script>
+{% endblock %}

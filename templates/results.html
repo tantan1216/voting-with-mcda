@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, portrait %}
+{% block title %}Election Results{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="row between">
+    <div>
+      <span class="badge {{ 'warn' if is_open else 'ok' }}">
+        <span class="dot"></span> {{ 'Live results — voting is still open' if is_open else 'Final results — voting is closed' }}
+      </span>
+      <h1 style="margin-top:.6rem">Election results</h1>
+      <p class="muted">Tally of recorded ballots by position. Percentages are based on the votes cast for that position.</p>
+    </div>
+    <div class="row">
+      {% if is_admin %}
+        <a class="btn ghost back-btn" href="{{ url_for('admin.results_dashboard') }}">← Back to results dashboard</a>
+        <a class="btn ghost" href="{{ url_for('admin.election') }}">Election settings</a>
+      {% else %}
+        {% if voted %}<a class="btn ghost" href="{{ url_for('vote.receipt') }}">My receipt</a>{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="grid cols-3" style="margin-top:1.2rem">
+    <div class="glass stat"><b>{{ tally.ballots }}</b><span>Ballots submitted</span></div>
+    <div class="glass stat"><b>{{ tally.positions|length }}</b><span>Positions</span></div>
+    <div class="glass stat"><b>{{ tally.positions|sum(attribute='total_votes') }}</b><span>Votes recorded</span></div>
+  </div>
+
+  {% for position in tally.positions %}
+  <section class="glass glass-pad" style="margin-top:1.2rem">
+    <div class="row between">
+      <h2 style="margin:0">{{ position.name }}</h2>
+      <span class="small muted">{{ position.total_votes }} vote{{ '' if position.total_votes == 1 else 's' }}{% if position.abstentions %} · {{ position.abstentions }} abstention{{ '' if position.abstentions == 1 else 's' }}{% endif %}</span>
+    </div>
+
+    {% if position.candidates %}
+      {% set leaders = position.candidates|selectattr('winner')|list %}
+      {% set others = position.candidates|rejectattr('winner')|list %}
+
+      {% for entry in leaders %}
+      <article class="leader-card">
+        <div class="leader-photo">{{ portrait(entry.candidate) }}</div>
+        <div class="leader-meta">
+          <span class="badge ok">Leading</span>
+          <h3>{{ entry.candidate.name }}</h3>
+          <p class="small muted">{{ entry.candidate.education or 'Education not available' }}</p>
+          <div class="leader-score"><strong>{{ entry.votes }}</strong> vote{{ '' if entry.votes == 1 else 's' }} · {{ entry.percent }}%</div>
+          <div class="meter"><i style="width:{{ entry.percent }}%"></i></div>
+        </div>
+      </article>
+      {% endfor %}
+
+      {% if others %}
+      <h3 class="results-subhead">{{ 'Other candidates' if leaders else 'Candidates' }}</h3>
+      <div class="results-others">
+        {% for entry in others %}
+        <div class="result-row">
+          {{ avatar(entry.candidate, 56) }}
+          <div class="result-row-meta">
+            <strong>{{ entry.candidate.name }}</strong>
+            <span class="small muted">{{ entry.candidate.education or 'Education not available' }}</span>
+          </div>
+          <div class="result-row-score">
+            <strong>{{ entry.votes }}</strong>
+            <span class="small muted">{{ entry.percent }}%</span>
+          </div>
+          <div class="meter"><i style="width:{{ entry.percent }}%"></i></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% else %}
+      <p class="muted">No candidates registered for this position.</p>
+    {% endif %}
+  </section>
+  {% else %}
+    <section class="glass glass-pad" style="margin-top:1.2rem">
+      <p class="muted">No positions have been configured yet.</p>
+    </section>
+  {% endfor %}
+
+  {% if not tally.ballots %}
+  <p class="center muted" style="margin-top:1.2rem">No ballots have been submitted yet.</p>
+  {% endif %}
+</main>
+{% endblock %}

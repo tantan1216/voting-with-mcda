@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Administrator Login' if admin else 'Login' }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<main class="login-wrap">
+  <section class="login-card glass rise">
+    <div class="login-left">
+      <div class="uni">
+        <img src="{{ url_for('static', filename='images/plmun-logo.png') }}" alt="PLMun logo">
+      </div>
+      <h1>{{ election.title }}</h1>
+      <p class="muted">Review the candidates and cast <strong>one secure ballot</strong>. Your choices are recorded once and cannot be changed after submission.</p>
+      <div class="status-pill"><span class="dot"></span> Election status: {{ election.status }}</div>
+      <div class="building" role="img" aria-label="University main building illustration"></div>
+    </div>
+
+    <div class="login-right">
+      <h2>{{ 'Administrator Portal' if admin else 'Student Login' }}</h2>
+      {% if demo_mode and not admin %}
+        <div class="demo-banner"><strong>DEMO MODE</strong> — no real credentials needed. Use any student number with password <code>demo123</code>.</div>
+      {% elif admin %}
+        <div class="demo-banner"><strong>DEMO ADMIN</strong> — <code>ADMIN-001</code> / <code>admin-demo-123</code>. Change before any real use.</div>
+      {% endif %}
+      <form method="post" autocomplete="off" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="login_identifier">{{ 'Administrator ID' if admin else 'Institutional Email or Student ID Number' }}</label>
+          <input id="login_identifier" name="{{ 'student_number' if admin else 'email' }}" type="text"
+                 required maxlength="{{ 20 if admin else 254 }}"
+                 placeholder="{{ 'ADMIN-001' if admin else 'student_bsit@' ~ institutional_email_domain }}"
+                 autofocus>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="password-field">
+            <input id="password" name="password" type="password" required placeholder="••••••••">
+            <button class="password-toggle" id="passwordToggle" type="button" aria-label="Show password" aria-controls="password" aria-pressed="false" title="Show password">
+              <svg data-icon="eye" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg data-icon="eye-off" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path>
+                <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path>
+                <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path>
+                <path d="m2 2 20 20"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <label class="remember-me" for="remember">
+          <input id="remember" type="checkbox" name="remember" value="1">
+          <span class="remember-box" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="m5 13 4 4L19 7"></path>
+            </svg>
+          </span>
+          <span class="remember-text">
+            <span class="remember-title">Remember me</span>
+            <span class="remember-hint">Keep me signed in on this device</span>
+          </span>
+        </label>
+        <button class="btn" type="submit">Login</button>
+        {% if not admin %}
+          <a class="btn ghost block auth-secondary" href="{{ url_for('registration.register') }}">Register</a>
+        {% endif %}
+      </form>
+      {% if not admin %}
+        <p class="auth-email-note">Registration requires an official <strong>@{{ institutional_email_domain }}</strong> email address. We will email a 6-digit verification code.</p>
+      {% endif %}
+      <div class="admin-link">
+        {% if admin %}<a href="{{ url_for('auth.login') }}">← Student login</a>
+        {% else %}<a href="{{ url_for('auth.admin_login') }}">Administrator portal</a>{% endif %}
+      </div>
+      <p class="login-note">Ballots are stored with a one-way voter key, never with your student number. One ballot per student.</p>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    "use strict";
+
+    var password = document.getElementById("password");
+    var toggle = document.getElementById("passwordToggle");
+    if (!password || !toggle) return;
+
+    function setVisible(visible) {
+      password.type = visible ? "text" : "password";
+      toggle.classList.toggle("is-visible", visible);
+      toggle.setAttribute("aria-pressed", visible ? "true" : "false");
+      toggle.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+      toggle.setAttribute("title", visible ? "Hide password" : "Show password");
+    }
+
+    toggle.addEventListener("mousedown", function (event) {
+      // Keep the caret in the password field when the student is mid-typing.
+      if (document.activeElement === password) event.preventDefault();
+    });
+
+    toggle.addEventListener("click", function () {
+      setVisible(password.type === "password");
+    });
+  })();
+</script>
+{% endblock %}

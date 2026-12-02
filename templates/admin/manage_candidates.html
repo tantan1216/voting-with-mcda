@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar %}
+{% block title %}Manage Candidates{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="row between">
+    <h1>Candidate management</h1>
+    <a class="btn lime" href="{{ url_for('admin.edit_candidate') }}">+ Add candidate</a>
+  </div>
+  <section class="glass glass-pad rise" style="margin-top:1rem">
+    <div class="table-wrap"><table>
+      <thead><tr><th></th><th>Name</th><th>Position</th><th>Party</th><th>Votes</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for c in candidates %}
+        <tr>
+          <td>{{ avatar(c, 44) }}</td>
+          <td><strong>{{ c.name }}</strong>{% if c.is_demo %} <span class="badge warn">demo</span>{% endif %}</td>
+          <td>{{ c.position }}</td>
+          <td>{{ c.party or '—' }}</td>
+          <td>{{ vote_counts.get(c.id, 0) }}</td>
+          <td><div class="actions">
+            <a class="btn small ghost" href="{{ url_for('admin.edit_candidate', cid=c.id) }}">Edit</a>
+            <a class="btn small" href="{{ url_for('admin.candidate_recommendation', cid=c.id) }}">Evidence &amp; platform</a>
+            <a class="btn small danger" href="{{ url_for('admin.delete_candidate', cid=c.id) }}">Delete…</a>
+          </div></td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="muted">No candidates yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</main>
+{% endblock %}

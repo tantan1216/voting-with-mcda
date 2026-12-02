@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% from "_macros.html" import avatar, pct, source, status_badge %}
+{% block title %}{{ cand.name }}{% endblock %}
+{% block content %}
+<main class="page">
+  <div class="row" style="margin-bottom:1rem">
+    <a class="btn ghost small back-btn" href="{{ url_for('candidates.candidates') }}">
+      <span aria-hidden="true">←</span> Back to all candidates
+    </a>
+  </div>
+
+  <section class="glass glass-pad rise">
+    <div class="profile-head">
+      {{ avatar(cand, 130) }}
+      <div style="flex:1;min-width:240px">
+        <span class="rec-position">{{ cand.position }}</span>
+        <h1 style="margin:.4rem 0">{{ cand.name }}</h1>
+        {% if cand.party %}<p class="small" style="margin:0;color:var(--lime)">{{ cand.party }}</p>{% endif %}
+        <p class="muted">{{ cand.education or 'Education: Not Available' }}</p>
+        {% if cand.is_demo %}<span class="badge warn">Fictional demo candidate</span>{% endif %}
+      </div>
+      {% if match %}
+      <div class="compat">
+        <b>{{ pct(match.compatibility) }}</b>
+        <small>your compatibility match</small>
+        <a class="btn small ghost" href="{{ url_for('recommendations.breakdown', candidate_id=cand.id) }}">See the breakdown</a>
+      </div>
+      {% elif is_open and not has_voted %}
+      <div class="compat">
+        <a class="btn lime" href="{{ url_for('vote.vote') }}">Go to my ballot</a>
+        <small>You can still review the other candidates first.</small>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if match %}
+    <div class="explain">
+      <p><strong>Decision-support summary:</strong> {{ match.explanation.summary }}</p>
+      <p class="small muted" style="margin:0">This score is not a vote and does not affect the election tally.
+        <a href="{{ url_for('questionnaire.questionnaire') }}">Change my priorities</a>.</p>
+    </div>
+    {% elif not has_preferences %}
+    <div class="explain">
+      <p style="margin:0">Want a compatibility score for this candidate?
+        <a href="{{ url_for('questionnaire.questionnaire') }}">Answer the match questionnaire</a>.</p>
+    </div>
+    {% endif %}
+
+    <h3 style="margin-top:1rem">Biography</h3>
+    <p>{{ cand.biography or 'Not Available' }}</p>
+    <h3>Qualifications</h3>
+    <ul>{% for q in (cand.qualifications or '').split(';') if q.strip() %}<li>{{ q.strip() }}</li>{% else %}<li>Not Available</li>{% endfor %}</ul>
+  </section>
+
+  {% if evaluations %}
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <div class="row between">
+      <h2 style="margin:0">Qualification evidence</h2>
+      <span class="small muted">Only verified evidence is scored by default.</span>
+    </div>
+    <div class="table-wrap" style="margin-top:.8rem"><table>
+      <thead><tr><th>Criterion</th><th>Score</th><th>Evidence</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for e in evaluations %}
+        <tr>
+          <td><strong>{{ e.criteria_name }}</strong>{% if e.explanation %}<div class="small muted">{{ e.explanation }}</div>{% endif %}</td>
+          <td>{{ e.score if e.score is not none else 'Not Available' }}/10</td>
+          <td class="evidence">{{ source(e.evidence_source) }}</td>
+          <td>{{ status_badge(e.verification_status == 'verified') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if platforms %}
+  <section class="glass glass-pad rise" style="margin-top:1.2rem">
+    <h2>Policy platform</h2>
+    <div class="grid cols-2">
+      {% for p in platforms %}
+      <div class="glass glass-pad">
+        <div class="row between">
+          <strong>{{ p.title }}</strong>
+          {{ status_badge(p.verification_status == 'verified') }}
+        </div>
+        {% if p.category_name %}<span class="badge na" style="margin-top:.4rem">{{ p.category_name }}</span>{% endif %}
+        {% if p.position_value %}<span class="small muted" style="margin-left:.4rem">emphasis {{ p.position_value }}/5</span>{% endif %}
+        <p class="small" style="margin:.6rem 0">{{ p.description or 'No description recorded.' }}</p>
+        <p class="small muted" style="margin:0">Source: {{ source(p.source) }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="row" style="margin-top:1.2rem">
+    <a class="btn ghost back-btn" href="{{ url_for('candidates.candidates') }}">Back to all candidates</a>
+    {% if has_preferences %}<a class="btn ghost back-btn" href="{{ url_for('recommendations.results') }}">Back to my matches</a>{% endif %}
+    {% if is_open and not has_voted %}<a class="btn lime" href="{{ url_for('vote.vote') }}">Cast my vote</a>{% endif %}
+  </div>
+</main>
+{% endblock %}

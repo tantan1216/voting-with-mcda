@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Voting Results Dashboard{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_results.css') }}">
+{% endblock %}
+{% block content %}
+<main class="page results-dashboard">
+  <div class="page-head rise">
+    <div>
+      <span class="eyebrow">Administrator · Election oversight</span>
+      <h1>Voting results dashboard</h1>
+      <p class="muted">Live, aggregated tallies from successfully recorded ballots. Individual voter choices are never shown.</p>
+      <div class="results-head-badges">
+        <span class="badge ok">Admin only</span>
+        <span class="badge">Aggregated data</span>
+        <span class="badge">Updates every 30s</span>
+      </div>
+    </div>
+    <div class="row">
+      <a class="btn ghost" href="{{ url_for('results.results') }}">Public results view</a>
+      <a class="btn ghost" href="{{ url_for('admin.election') }}">Election settings</a>
+      <button class="btn lime" type="button" id="refreshResults">Refresh now</button>
+    </div>
+  </div>
+
+  <div class="results-meta glass rise">
+    <span class="badge {{ 'warn' if data.election.is_open else 'ok' }}" id="electionStatusBadge">
+      <span class="dot"></span> <span id="electionStatusText">{{ 'Live results — voting is open' if data.election.is_open else 'Final results — voting is closed' }}</span>
+    </span>
+    <span class="small muted" id="lastUpdated">Updated just now</span>
+    <span class="small muted results-live"><span class="live-dot" aria-hidden="true"></span> Auto-refresh every 30s</span>
+  </div>
+
+  <p class="results-error" id="resultsError" role="alert" hidden></p>
+
+  <section class="results-stats" aria-label="Election participation statistics">
+    <article class="glass results-stat">
+      <div class="results-stat-top">
+        <span class="results-stat-label">Registered students</span>
+        <span class="results-stat-mark" aria-hidden="true">01</span>
+      </div>
+      <b id="statRegistered">{{ data.stats.registered_students }}</b>
+      <span class="results-stat-note">Student accounts on record</span>
+    </article>
+    <article class="glass results-stat">
+      <div class="results-stat-top">
+        <span class="results-stat-label">Votes submitted</span>
+        <span class="results-stat-mark" aria-hidden="true">02</span>
+      </div>
+      <b id="statBallots">{{ data.stats.ballots }}</b>
+      <span class="results-stat-note">Unique ballots recorded</span>
+    </article>
+    <article class="glass results-stat">
+      <div class="results-stat-top">
+        <span class="results-stat-label">Votes recorded</span>
+        <span class="results-stat-mark" aria-hidden="true">03</span>
+      </div>
+      <b id="statVotes">{{ data.stats.votes }}</b>
+      <span class="results-stat-note">Across all positions</span>
+    </article>
+    <article class="glass results-stat results-stat-accent">
+      <div class="results-stat-top">
+        <span class="results-stat-label">Voter turnout</span>
+        <span class="results-stat-mark" aria-hidden="true">04</span>
+      </div>
+      <b><span id="statTurnout">{{ '%.1f'|format(data.stats.turnout_percent) }}</span>%</b>
+      <span class="results-stat-note">of <span id="statTurnoutBase">{{ data.stats.turnout_base }}</span> eligible accounts</span>
+      <div class="results-stat-track" aria-hidden="true">
+        <i id="statTurnoutMeter" style="width: {{ '%.1f'|format(data.stats.turnout_percent) }}%"></i>
+      </div>
+    </article>
+    <article class="glass results-stat">
+      <div class="results-stat-top">
+        <span class="results-stat-label">Not voted yet</span>
+        <span class="results-stat-mark" aria-hidden="true">05</span>
+      </div>
+      <b id="statNotVoted">{{ data.stats.not_voted }}</b>
+      <span class="results-stat-note">Students without a recorded ballot</span>
+    </article>
+  </section>
+
+  <p class="results-alert" id="turnoutNotice" {% if not data.stats.unregistered_ballots %}hidden{% endif %}>
+    <strong>Demo note:</strong> <span id="unregisteredBallots">{{ data.stats.unregistered_ballots }}</span>
+    ballot<span id="unregisteredBallotsPlural">{{ '' if data.stats.unregistered_ballots == 1 else 's' }}</span>
+    came from demo sessions without a registered student account. Turnout uses the larger of registered students and ballots submitted.
+  </p>
+
+  <section class="glass glass-pad results-filters rise" aria-labelledby="filterHeading">
+    <div class="results-section-head">
+      <div>
+        <span class="eyebrow">Query the tally</span>
+        <h2 id="filterHeading">Filter and sort</h2>
+        <p class="muted small">Filters apply to the chart and the ranking table.</p>
+      </div>
+      <button class="btn small ghost" type="button" id="resetFilters">Reset filters</button>
+    </div>
+    <form class="results-filter-grid" id="resultsFilterForm" data-endpoint="{{ url_for('admin.results_data') }}">
+      <div class="field">
+        <label for="filterPosition">Election position</label>
+        <select id="filterPosition" name="position">
+          <option value="">All positions</option>
+          {% for position in data.positions %}
+            <option value="{{ position.name }}" {{ 'selected' if data.filters.position == position.name }}>{{ position.name }} ({{ position.candidate_count }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterCandidate">Candidate</label>
+        <select id="filterCandidate" name="candidate">
+          <option value="">All candidates</option>
+          {% for candidate in data.candidate_options %}
+            <option value="{{ candidate.id }}" {{ 'selected' if data.filters.candidate_id == candidate.id }}>{{ candidate.name }}{% if candidate.party %} · {{ candidate.party }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterParty">Party / affiliation</label>
+        <select id="filterParty" name="party">
+          <option value="">All parties</option>
+          {% for party in data.parties %}
+            <option value="{{ party }}" {{ 'selected' if data.filters.party == party }}>{{ party }}</option>
+          {% endfor %}
+          <option value="__none__" {{ 'selected' if data.filters.party == '__none__' }}>Independent / no party</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterStatus">Vote status</label>
+        <select id="filterStatus" name="status">
+          <option value="all" {{ 'selected' if data.filters.vote_status == 'all' }}>All candidates</option>
+          <option value="with_votes" {{ 'selected' if data.filters.vote_status == 'with_votes' }}>Candidates with votes</option>
+          <option value="without_votes" {{ 'selected' if data.filters.vote_status == 'without_votes' }}>Candidates without votes</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filterSort">Sort by</label>
+        <select id="filterSort" name="sort">
+          <option value="votes_desc" {{ 'selected' if data.filters.sort == 'votes_desc' }}>Highest votes first</option>
+          <option value="votes_asc" {{ 'selected' if data.filters.sort == 'votes_asc' }}>Lowest votes first</option>
+          <option value="name_asc" {{ 'selected' if data.filters.sort == 'name_asc' }}>Name A–Z</option>
+          <option value="name_desc" {{ 'selected' if data.filters.sort == 'name_desc' }}>Name Z–A</option>
+        </select>
+      </div>
+    </form>
+    <div class="filter-active" id="activeFilters" hidden>
+      <span class="filter-active-label">Active filters</span>
+      <div class="filter-chips" id="activeFilterChips"></div>
+    </div>
+    <p class="filter-note small muted">Vote status filters candidates by whether they have recorded votes.</p>
+  </section>
+
+  <section class="glass glass-pad results-visual rise" id="chartPanel" aria-labelledby="chartHeading">
+    <div class="results-section-head">
+      <div>
+        <span class="eyebrow">Visualization</span>
+        <h2 id="chartHeading">Candidate vote totals</h2>
+        <p class="muted small" id="chartSubtitle">Votes received by each candidate in the current filter.</p>
+      </div>
+      <span class="badge">Vertical bar · live tally</span>
+    </div>
+
+    <p class="chart-summary" id="chartSummary" aria-live="polite"></p>
+    <div class="chart-stage" id="chartStage">
+      <canvas id="resultsChart" role="img" aria-label="Votes received by each candidate"></canvas>
+      <p class="chart-empty" id="chartEmpty" hidden></p>
+    </div>
+    <div class="chart-footer">
+      <p class="small muted chart-help">Hover or tap a bar to see exact vote counts and percentages.</p>
+      <div class="chart-legend small muted" aria-hidden="true">
+        <span><i class="legend-swatch leader"></i> Leading candidate</span>
+        <span><i class="legend-swatch"></i> Other candidates</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="glass glass-pad results-ranking rise" aria-labelledby="rankingHeading">
+    <div class="results-section-head">
+      <div>
+        <span class="eyebrow">Candidate rankings</span>
+        <h2 id="rankingHeading">Rankings</h2>
+        <p class="muted small" id="rankingSummary">Showing {{ data.candidates|length }} candidate{{ '' if data.candidates|length == 1 else 's' }} · {{ data.filtered_total_votes }} vote{{ '' if data.filtered_total_votes == 1 else 's' }} in this filter.</p>
+      </div>
+      <span class="badge" id="filteredVotesBadge">{{ data.filtered_total_votes }} votes in view</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th scope="col">Rank</th>
+            <th scope="col">Candidate</th>
+            <th scope="col">Position</th>
+            <th scope="col">Party / affiliation</th>
+            <th scope="col" class="num">Votes</th>
+            <th scope="col" class="num">% of position votes</th>
+            <th scope="col">Share</th>
+          </tr>
+        </thead>
+        <tbody id="rankingsBody">
+          {% for row in data.candidates %}
+          <tr class="{{ 'is-leader' if row.is_leader else '' }}">
+            <td><span class="rank-badge {{ 'leader' if row.is_leader else '' }} {{ 'rank-' ~ row.rank if row.rank <= 3 else '' }}">#{{ row.rank }}</span></td>
+            <td>
+              <strong>{{ row.name }}</strong>
+              {% if row.is_leader %}<span class="badge ok">Leading</span>{% endif %}
+            </td>
+            <td>{{ row.position }}</td>
+            <td>{% if row.party %}<span class="party-pill">{{ row.party }}</span>{% else %}<span class="muted">Independent / none</span>{% endif %}</td>
+            <td class="num">{{ row.votes }}</td>
+            <td class="num">{{ '%.1f'|format(row.percent_position) }}%</td>
+            <td class="share-cell"><div class="meter share-meter"><i style="width:{{ row.percent_position }}%"></i></div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="glass glass-pad results-privacy rise" aria-labelledby="privacyHeading">
+    <div class="results-section-head">
+      <div>
+        <span class="eyebrow">Transparency</span>
+        <h2 id="privacyHeading">Data accuracy &amp; privacy</h2>
+        <p class="muted small">How this dashboard protects voters while keeping totals accurate.</p>
+      </div>
+    </div>
+    <ul class="results-privacy-grid">
+      <li>
+        <strong>Aggregated only</strong>
+        <span>Only candidate totals are displayed. Ballot records, voter keys, and individual selections are never included.</span>
+      </li>
+      <li>
+        <strong>One ballot, one count</strong>
+        <span>Each ballot is counted once. The unique voter key and one-ballot-per-student rules are unchanged.</span>
+      </li>
+      <li>
+        <strong>Administrator access</strong>
+        <span>Only signed-in administrators can open this dashboard and its data feed. The public results page keeps its existing publication rules.</span>
+      </li>
+      <li>
+        <strong>Automatic updates</strong>
+        <span>Charts refresh every 30 seconds while this tab is visible. Use <strong>Refresh now</strong> for an immediate update.</span>
+      </li>
+    </ul>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}
+<script id="initialResultsData" type="application/json">{{ data|tojson }}</script>
+<script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/admin_results.js') }}"></script>
+{% endblock %}

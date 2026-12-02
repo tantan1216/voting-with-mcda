@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ election.title }}{% endblock %} · Student Voting</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/plmun-logo.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% block nav %}
+  <header class="topbar glass">
+    <a class="brand" href="{{ url_for('index') }}">
+      <img src="{{ url_for('static', filename='images/plmun-logo.png') }}" alt="PLMun logo">
+    </a>
+    <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+    <nav class="nav" id="mainNav" aria-label="Main">
+      {% if role == 'admin' %}
+        <a href="{{ url_for('admin.dashboard') }}" class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">Admin Home</a>
+        <a href="{{ url_for('admin.manage_candidates') }}" class="{{ 'active' if request.endpoint in ('admin.manage_candidates','admin.edit_candidate','admin.delete_candidate') }}">Candidates</a>
+        <a href="{{ url_for('admin.election') }}" class="{{ 'active' if request.endpoint == 'admin.election' }}">Election</a>
+        <a href="{{ url_for('admin.results_dashboard') }}" class="{{ 'active' if request.endpoint == 'admin.results_dashboard' }}">Results</a>
+      {% elif role == 'student' %}
+        <a href="{{ url_for('candidates.dashboard') }}" class="{{ 'active' if request.endpoint == 'candidates.dashboard' }}">Dashboard</a>
+        <a href="{{ url_for('vote.vote') }}" class="{{ 'active' if request.endpoint in ('vote.vote','vote.receipt') }}">Vote</a>
+        <a href="{{ url_for('candidates.candidates') }}" class="{{ 'active' if request.endpoint in ('candidates.candidates','candidates.profile') }}">Candidates</a>
+        {% if not (request.endpoint and request.endpoint.startswith('recommendations.')) %}
+        <a href="{{ url_for('results.results') }}" class="{{ 'active' if request.endpoint == 'results.results' }}">Results</a>
+        {% endif %}
+        <a href="{{ url_for('recommendations.results') if session.get('recommendation_preferences') else url_for('questionnaire.questionnaire') }}" class="{{ 'active' if request.endpoint and (request.endpoint.startswith('recommendations.') or request.endpoint.startswith('questionnaire.')) }}">My match</a>
+      {% endif %}
+      {% if role %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form" id="logoutForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="linklike" type="submit">Log out</button>
+        </form>
+      {% endif %}
+    </nav>
+  </header>
+
+  <dialog id="logoutDialog" class="logout-dialog" aria-labelledby="logoutDialogTitle" aria-describedby="logoutDialogMessage">
+    <div class="logout-dialog-inner">
+      <h2 id="logoutDialogTitle" style="margin-bottom:.4rem">Are you sure you want to log out?</h2>
+      <p class="muted small" id="logoutDialogMessage" style="margin-bottom:0">You will need to sign in again to vote or view your ballot.</p>
+      <div class="logout-dialog-actions">
+        <button type="button" class="btn ghost" id="logoutCancel">Cancel</button>
+        <button type="button" class="btn danger" id="logoutConfirm">Log out</button>
+      </div>
+    </div>
+  </dialog>
+{% endblock %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% set ns = namespace(regular=[], access=[]) %}
+  {% for cat, msg in messages %}
+    {% if cat == 'access_denied' %}
+      {% set ns.access = ns.access + [(cat, msg)] %}
+    {% else %}
+      {% set ns.regular = ns.regular + [(cat, msg)] %}
+    {% endif %}
+  {% endfor %}
+
+  {% if ns.regular %}
+  <div class="flashes" role="status">
+    {% for cat, msg in ns.regular %}<div class="alert {{ cat }}">{{ msg }}</div>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if ns.access %}
+  <dialog id="accessDeniedDialog" class="logout-dialog access-dialog"
+          aria-labelledby="accessDeniedTitle" aria-describedby="accessDeniedMessage"
+          data-exact-message="{{ ns.access[0][1] }}">
+    <div class="logout-dialog-inner">
+      <h2 id="accessDeniedTitle" style="margin-bottom:.4rem">Course not scheduled</h2>
+      <p class="muted small" id="accessDeniedMessage" style="margin-bottom:0">
+        {{ ns.access[0][1] }}
+      </p>
+      <div class="logout-dialog-actions">
+        <button type="button" class="btn" id="accessDeniedClose">OK</button>
+      </div>
+    </div>
+  </dialog>
+  {% endif %}
+{% endwith %}
+
+{% block content %}{% endblock %}
+
+<footer class="site-footer glass">
+  <strong>Demo voting system — not an official election authority.</strong> {{ disclaimer }}
+  {% if demo_mode %}<br>Demo mode: all candidates and data shown are fictional.{% endif %}
+</footer>
+
+<script src="{{ url_for('static', filename='js/navigation.js') }}"></script>
+<script src="{{ url_for('static', filename='js/countdown.js') }}"></script>
+<script>
+  (function () {
+    "use strict";
+    var dialog = document.getElementById("accessDeniedDialog");
+    if (!dialog) return;
+
+    function closeDialog() {
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+    }
+
+    var closeButton = document.getElementById("accessDeniedClose");
+    if (closeButton) closeButton.addEventListener("click", closeDialog);
+    dialog.addEventListener("click", function (event) {
+      if (event.target === dialog) closeDialog();
+    });
+
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+  })();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
